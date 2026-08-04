@@ -1869,7 +1869,7 @@
   <script>
     // ============ Version ============
     // Bump on every change so the live build is identifiable (shown in Account sheet).
-    const APP_VERSION = '2.20.0';
+    const APP_VERSION = '2.21.0';
 
     // Timed sessions shorter than this are treated as accidental taps and not logged as their
     // own lap. Shared by Stop's auto-commit and the "New session" (bank-and-reset) button.
@@ -5497,8 +5497,29 @@
 
     // ============ Animation loop ============
     let lastPerSecondRenderSecond = -1;
+    let lastTickErrorMessage = null;   // v2.21.0: dedupes tick-error logging
     let lastStatsLiveRenderMinute = -1;
     function animationFrameTick() {
+      // v2.21.0 — LOOP RESILIENCE. The re-schedule below used to be the last statement of
+      // this function, so a throw anywhere above it (any render, a chart, a stats rebuild)
+      // permanently killed the animation loop: the timer froze and, critically, the
+      // auto-stop countdown never fired again until a reload. That is the "sometimes it
+      // doesn't stop" report. The whole body is now guarded and the re-schedule lives in
+      // finally, so one bad frame can never stop the heartbeat.
+      try {
+        animationFrameTickBody();
+      } catch (tickError) {
+        // Log once per distinct message to avoid flooding the console every frame.
+        if (lastTickErrorMessage !== String(tickError && tickError.message)) {
+          lastTickErrorMessage = String(tickError && tickError.message);
+          logSync('tick error (loop kept alive): ' + lastTickErrorMessage, true);
+        }
+      } finally {
+        requestAnimationFrame(animationFrameTick);
+      }
+    }
+
+    function animationFrameTickBody() {
       const currentActivity = getCurrentActivity();
       if (currentActivity && currentActivity.isRunning) {
         renderTimerDisplay();
@@ -5559,7 +5580,6 @@
           }
         }
       }
-      requestAnimationFrame(animationFrameTick);
     }
     document.getElementById('lapsToggleHeader').addEventListener('click', () => {
       sessionsListOpen = !sessionsListOpen;
@@ -6330,6 +6350,28 @@
       persistStateToStorage();
       if (currentUser) cloudSync.flushNow();
     });
+
+    // v2.21.0 — SAFETY NET, independent of requestAnimationFrame. rAF stops entirely while
+    // a tab is hidden and (before the finally-guard above) could die on a throw, which left
+    // the countdown with no heartbeat at all. setInterval keeps firing when hidden (throttled,
+    // but it fires), so a countdown that elapses in the background settles on its own rather
+    // than waiting for the user to look at the screen. Cheap: a size check plus a compare.
+    setInterval(() => {
+      try {
+        if (activeTimedSessions.size > 0) checkTimedSessionCountdown();
+      } catch (safetyNetError) { /* never let the net itself break */ }
+    }, 1000);
+
+    // iOS does not reliably fire visibilitychange when returning from the lock screen, and a
+    // page restored from the back/forward cache fires pageshow instead. Both re-settle any
+    // countdown that finished while the app was frozen.
+    function settleTimedSessionsOnWake() {
+      if (activeTimedSessions.size === 0) return;
+      checkTimedSessionCountdown();
+      if (activeTimedSessions.size > 0) requestTimedSessionWakeLock();
+    }
+    window.addEventListener('pageshow', settleTimedSessionsOnWake);
+    window.addEventListener('focus', settleTimedSessionsOnWake);
 
     // Init
     (async () => {
