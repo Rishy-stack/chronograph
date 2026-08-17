@@ -1869,7 +1869,7 @@
   <script>
     // ============ Version ============
     // Bump on every change so the live build is identifiable (shown in Account sheet).
-    const APP_VERSION = '2.21.0';
+    const APP_VERSION = '2.24.0';
 
     // Timed sessions shorter than this are treated as accidental taps and not logged as their
     // own lap. Shared by Stop's auto-commit and the "New session" (bank-and-reset) button.
@@ -2812,7 +2812,11 @@
           <div class="prayer-row" data-prayer-id="${p.prayerId}">
             <div class="prayer-row-text"></div>
             <div class="prayer-row-meta">${formatPrayerDate(p.createdAtMs)} → fulfilled ${formatPrayerDate(p.fulfilledAtMs || p.lastModifiedMs)}</div>
-            <div class="prayer-row-actions"><button class="prayer-action" data-prayer-act="delete">✕</button></div>
+            <div class="prayer-row-actions">
+              <button class="prayer-action" data-prayer-act="edit">Edit</button>
+              <button class="prayer-action" data-prayer-act="reopen">Reopen</button>
+              <button class="prayer-action" data-prayer-act="delete">✕</button>
+            </div>
           </div>`).join('');
         fulfilledList.forEach(p => {
           const row = fulfilledListElement.querySelector(`[data-prayer-id="${p.prayerId}"] .prayer-row-text`);
@@ -2862,6 +2866,19 @@
       renderPrayerSheet();
     }
 
+    // v2.23.0: undo a fulfilment — moves the entry back to the active list. fulfilledAtMs is
+    // cleared so a later re-fulfilment stamps a fresh date rather than showing the stale one.
+    function reopenPrayer(prayerId) {
+      const prayerEntry = findPrayerById(prayerId);
+      if (!prayerEntry) return;
+      prayerEntry.status = 'active';
+      prayerEntry.fulfilledAtMs = null;
+      prayerEntry.lastModifiedMs = Date.now();
+      persistPrayers();
+      renderPrayerCard();
+      renderPrayerSheet();
+    }
+
     function deletePrayer(prayerId) {
       const prayerEntry = findPrayerById(prayerId);
       if (!prayerEntry) return;
@@ -2881,11 +2898,38 @@
       const action = actionButton.dataset.prayerAct;
       if (action === 'edit') { openPrayerEditor(prayerId); return; }
       if (action === 'fulfill') { markPrayerFulfilled(prayerId); return; }
+      if (action === 'reopen') { reopenPrayer(prayerId); return; }
       if (action === 'delete') {
         const currentActivity = getCurrentActivity();
         const nounLower = currentActivity ? prayerNoun(currentActivity).toLowerCase() : 'entry';
         openConfirmModal('Delete ' + nounLower + '?', 'This removes it permanently, including from the fulfilled list.', 'Delete', () => deletePrayer(prayerId));
       }
+    }
+
+    // v2.24.0: the earliest wall-clock moment that contributed time to today. Replaces the old
+    // sessionStartedAtWallClockMs reading in the label below, which was written once on the first
+    // Start after a full Reset and never again, so it went stale for weeks. Laps are stored as
+    // (end, cumulative split), so a lap's start is its recorded end minus its own duration; the
+    // live segment starts at segmentStartTimestamp. Returns null when nothing touches today.
+    function getTodayFirstTrackedStartMs(activity) {
+      const todayMidnightMs = dateAtMidnight(new Date()).getTime();
+      let earliestStartMs = null;
+      const considerStart = candidateStartMs => {
+        if (earliestStartMs === null || candidateStartMs < earliestStartMs) earliestStartMs = candidateStartMs;
+      };
+      activity.laps.forEach((lapEntry, lapIndex) => {
+        if (lapEntry.recordedAtWallClockMs === null) return;
+        if (lapEntry.recordedAtWallClockMs <= todayMidnightMs) return; // finished before today began
+        const previousSplitMs = lapIndex === 0 ? 0 : activity.laps[lapIndex - 1].splitTimeMs;
+        const lapDurationMs = lapEntry.splitTimeMs - previousSplitMs;
+        if (lapDurationMs <= 0) return;
+        considerStart(lapEntry.recordedAtWallClockMs - lapDurationMs);
+      });
+      // A segment still running contributes to today no matter which day it began on.
+      if (activity.isRunning && typeof activity.segmentStartTimestamp === 'number') {
+        considerStart(activity.segmentStartTimestamp);
+      }
+      return earliestStartMs;
     }
 
     function renderSessionStartedLabel() {
@@ -2899,12 +2943,24 @@
           : `${periodCount} ${periodLabel}`;
         return;
       }
-      if (!currentActivity || currentActivity.sessionStartedAtWallClockMs === null) {
+      if (!currentActivity) {
         sessionStartedLabel.textContent = '';
         return;
       }
-      const formattedTimestamp = formatWallClockTimestampForDisplay(currentActivity.sessionStartedAtWallClockMs, { includeDayOfWeek: true });
-      sessionStartedLabel.textContent = `Started ${formattedTimestamp}`;
+      const todayFirstStartMs = getTodayFirstTrackedStartMs(currentActivity);
+      if (todayFirstStartMs === null) {
+        sessionStartedLabel.textContent = '';
+        return;
+      }
+      const formattedTimestamp = formatWallClockTimestampForDisplay(todayFirstStartMs, { includeDayOfWeek: true });
+      // v2.22.0: while a countdown is live, append the wall-clock moment it will auto-stop,
+      // so the finish time is readable without mentally adding the remaining time to now.
+      const currentTargetEpochMs = getTimedSessionTarget(currentActivity.activityId);
+      const countingHere = currentTargetEpochMs !== null && currentActivity.isRunning;
+      const finishTimeSuffix = countingHere
+        ? ` · ends ${new Date(currentTargetEpochMs).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`
+        : '';
+      sessionStartedLabel.textContent = `Started ${formattedTimestamp}${finishTimeSuffix}`;
     }
 
     function renderControlButtons() {
