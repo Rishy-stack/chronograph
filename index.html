@@ -1870,7 +1870,7 @@
   <script>
     // ============ Version ============
     // Bump on every change so the live build is identifiable (shown in Account sheet).
-    const APP_VERSION = '2.24.0';
+    const APP_VERSION = '2.25.0';
 
     // Timed sessions shorter than this are treated as accidental taps and not logged as their
     // own lap. Shared by Stop's auto-commit and the "New session" (bank-and-reset) button.
@@ -2325,6 +2325,18 @@
         });
         sanitized.laps = monotonicLaps;
         if (sanitized.accumulatedBeforeSegmentMs < highestSplitMs) {
+          sanitized.accumulatedBeforeSegmentMs = highestSplitMs;
+        }
+        // v2.25.0 — the opposite drift. When the activity is STOPPED, its banked total must
+        // EQUAL the last lap's split: every session-ending path (manual Stop, timed auto-stop,
+        // New session) sets the banked total and the new lap's split to the same value. A banked
+        // total sitting ABOVE the last split with no lap to back it is duplicated time — from a
+        // pre-auto-lap build or a cross-device merge — and it double-counts into the lifetime
+        // total, inflating the daimoku/campaign figure. Clamp it down to the laps, which are the
+        // true record. Guarded to gaps beyond the tiny-segment threshold, so genuine sub-threshold
+        // time from a quick Stop (never lapped by design) is preserved.
+        if (!sanitized.isRunning
+            && sanitized.accumulatedBeforeSegmentMs - highestSplitMs > AUTO_COMMIT_THRESHOLD_MS) {
           sanitized.accumulatedBeforeSegmentMs = highestSplitMs;
         }
       }
