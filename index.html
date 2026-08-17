@@ -1753,6 +1753,7 @@
       <button class="diag-toggle" id="diagToggle">Show sync diagnostics</button>
       <div class="diag-panel" id="diagPanel" style="display:none">
         <div class="diag-summary" id="diagSummary"></div>
+        <div class="diag-summary" id="diagDrift" style="margin-top:8px"></div>
         <div class="diag-log-head">
           <span>Event log</span>
           <button class="diag-copy" id="diagCopyButton">Copy</button>
@@ -6267,6 +6268,38 @@
         ? syncDebugLog.map(e => `<div class="${e.isError ? 'err' : ''}">${e.stamp} ${escapeForLog(e.message)}</div>`).join('')
         : '<div>No events yet.</div>';
       logEl.scrollTop = logEl.scrollHeight;
+
+      // TEMP DIAG (remove after reading): read-only drift readout for the current activity.
+      // Lives inside the diagnostics panel so it stays hidden behind the cloud icon and is
+      // never shown on the main screen. Pure read — touches no state, writes nothing.
+      const driftEl = document.getElementById('diagDrift');
+      if (driftEl) {
+        const diagActivity = getCurrentActivity();
+        if (!diagActivity || !Array.isArray(diagActivity.laps)) {
+          driftEl.textContent = 'drift: no current activity';
+        } else {
+          const MS_PER_MINUTE = 60000;
+          const asMinutes = ms => (ms / MS_PER_MINUTE).toFixed(2) + 'm';
+          const bankedMs = typeof diagActivity.accumulatedBeforeSegmentMs === 'number' ? diagActivity.accumulatedBeforeSegmentMs : 0;
+          const lapCount = diagActivity.laps.length;
+          const lastLapSplitMs = lapCount > 0 ? diagActivity.laps[lapCount - 1].splitTimeMs : 0;
+          const lastThreeLaps = diagActivity.laps.slice(-3).map((lapEntry, offsetIndex) => {
+            const baseIndex = lapCount - Math.min(3, lapCount) + offsetIndex;
+            const previousSplitMs = baseIndex === 0 ? 0 : diagActivity.laps[baseIndex - 1].splitTimeMs;
+            const lapDurationMs = lapEntry.splitTimeMs - previousSplitMs;
+            const whenText = lapEntry.recordedAtWallClockMs ? new Date(lapEntry.recordedAtWallClockMs).toLocaleString() : 'no-timestamp';
+            return `  #${baseIndex + 1}: dur ${asMinutes(lapDurationMs)} · split ${asMinutes(lapEntry.splitTimeMs)} · ${whenText}`;
+          }).join('\n');
+          driftEl.textContent =
+            `DIAG · ${diagActivity.activityName}\n`
+            + `banked total: ${asMinutes(bankedMs)}\n`
+            + `last lap split: ${asMinutes(lastLapSplitMs)}\n`
+            + `DRIFT (banked − lastSplit): ${asMinutes(bankedMs - lastLapSplitMs)}\n`
+            + `isRunning: ${diagActivity.isRunning} · segmentStart: ${diagActivity.segmentStartTimestamp === null ? 'null' : 'set'}\n`
+            + `lap count: ${lapCount}\n`
+            + `last ${Math.min(3, lapCount)} laps:\n${lastThreeLaps || '  (none)'}`;
+        }
+      }
     }
     function escapeForLog(text) {
       return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
