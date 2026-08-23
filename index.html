@@ -1753,7 +1753,6 @@
       <button class="diag-toggle" id="diagToggle">Show sync diagnostics</button>
       <div class="diag-panel" id="diagPanel" style="display:none">
         <div class="diag-summary" id="diagSummary"></div>
-        <div class="diag-summary" id="diagDrift" style="margin-top:8px"></div>
         <div class="diag-log-head">
           <span>Event log</span>
           <button class="diag-copy" id="diagCopyButton">Copy</button>
@@ -1870,7 +1869,7 @@
   <script>
     // ============ Version ============
     // Bump on every change so the live build is identifiable (shown in Account sheet).
-    const APP_VERSION = '2.25.0';
+    const APP_VERSION = '2.29.0';
 
     // Timed sessions shorter than this are treated as accidental taps and not logged as their
     // own lap. Shared by Stop's auto-commit and the "New session" (bank-and-reset) button.
@@ -2259,6 +2258,16 @@
       return { getValues, setValues, reapply };
     }
 
+    // v2.29.0: globally-unique, monotonic lap id. Millisecond timestamp * 1000 plus a random
+    // slot — stays within Number.MAX_SAFE_INTEGER (Date.now()*1000 ≈ 1.7e15 < 9e15) and rises
+    // with creation time, so laps still sort chronologically by id. Two devices would need the
+    // same millisecond AND the same random slot to collide (vanishingly unlikely), so sessions
+    // created in parallel on different devices get distinct ids and both survive the merge union
+    // instead of one overwriting the other.
+    function generateUniqueLapId() {
+      return Date.now() * 1000 + Math.floor(Math.random() * 1000);
+    }
+
     function sanitizeActivity(rawActivity) {
       const sanitized = createActivityShell(
         typeof rawActivity.activityId === 'number' ? rawActivity.activityId : 1,
@@ -2272,6 +2281,10 @@
         .map(lapEntry => ({
           lapId: lapEntry.lapId,
           splitTimeMs: lapEntry.splitTimeMs,
+          // v2.29.0: carry the self-contained lap length when present (new/merged laps have it;
+          // legacy laps do not and get it derived from the split progression in the heal below).
+          ...(typeof lapEntry.durationMs === 'number' && lapEntry.durationMs >= 0
+            ? { durationMs: lapEntry.durationMs } : {}),
           recordedAtWallClockMs: typeof lapEntry.recordedAtWallClockMs === 'number' ? lapEntry.recordedAtWallClockMs : null,
           lastModifiedMs: typeof lapEntry.lastModifiedMs === 'number' ? lapEntry.lastModifiedMs : (typeof lapEntry.recordedAtWallClockMs === 'number' ? lapEntry.recordedAtWallClockMs : 0),
           ...(typeof lapEntry.noteText === 'string' && lapEntry.noteText.trim()
@@ -2305,40 +2318,50 @@
       // v2.18.0 — SELF-HEAL (runs on every load AND every merge, since all incoming
       // state passes through here). splitTimeMs is CUMULATIVE, so the banked total must
       // always be >= the last lap's split. A cross-device merge can clobber the
-      // activity's base fields (accumulatedBeforeSegmentMs) with a newer-but-empty copy
-      // while the laps survive via union — leaving a real history with a zeroed total
-      // (all-time reads 00:00, daimoku counter and campaign bar collapse). Two repairs:
-      //   1. drop any lap whose cumulative split went BACKWARDS (only possible if a
-      //      session was committed against a zeroed total — its duration would compute
-      //      negative and poison the daily stats),
-      //   2. restore the banked total to the highest cumulative split.
-      // In normal operation the invariant already holds, so this is a no-op.
-      if (sanitized.laps.length) {
-        sanitized.laps.sort((firstLap, secondLap) => firstLap.lapId - secondLap.lapId);
-        let highestSplitMs = 0;
-        const monotonicLaps = [];
-        sanitized.laps.forEach(lapEntry => {
-          if (lapEntry.splitTimeMs >= highestSplitMs) {
-            monotonicLaps.push(lapEntry);
-            highestSplitMs = lapEntry.splitTimeMs;
+      // v2.29.0 — DURATION MODEL. Each lap now carries its own length (durationMs) as the
+      // source of truth; the cumulative splitTimeMs is DERIVED from it. The old model stored
+      // only the running cumulative total per lap, which could not represent two sessions
+      // created in parallel on different devices from the same base — both claimed to extend
+      // the same split, so one always looked "backwards" and the heal deleted it (silent
+      // cross-device session loss). With self-contained durations, parallel sessions simply
+      // sum. Legacy laps carry only splitTimeMs, so we derive each duration from the split
+      // progression in lap-id (creation) order, then re-derive splits as a running sum. For
+      // normal single-device data this is a mathematical identity — splits come out unchanged.
+      // Count activities (c# prefix) store each visit as an event lap with splitTimeMs 0 — they
+      // have no cumulative duration, so the duration model below must not touch them (its
+      // positive-duration filter would delete every visit). Only timed activities re-derive.
+      if (sanitized.laps.length && !activityIsCount(sanitized)) {
+        //    (lap-id) order for legacy laps; keep any duration already present.
+        const lapsInCreationOrder = sanitized.laps.slice().sort((first, second) => first.lapId - second.lapId);
+        let previousSplitMs = 0;
+        lapsInCreationOrder.forEach(lapEntry => {
+          if (typeof lapEntry.durationMs !== 'number' || lapEntry.durationMs < 0) {
+            lapEntry.durationMs = lapEntry.splitTimeMs - previousSplitMs; // may be <=0 if corrupt
           }
+          previousSplitMs = lapEntry.splitTimeMs;
         });
-        sanitized.laps = monotonicLaps;
-        if (sanitized.accumulatedBeforeSegmentMs < highestSplitMs) {
-          sanitized.accumulatedBeforeSegmentMs = highestSplitMs;
+        // 2. Drop corrupt/zero-length laps (a backwards cumulative split yields a non-positive
+        //    duration). This preserves the old drop-backwards heal: real sessions always exceed
+        //    the tiny-segment threshold, so only corruption is removed.
+        sanitized.laps = lapsInCreationOrder.filter(lapEntry => lapEntry.durationMs > 0);
+        // 3. Re-derive cumulative splits as a running sum in creation order. Lap ids are
+        //    monotonic (sequential legacy ids, timestamp-based new ids), so creation order is
+        //    chronological and parallel sessions from two devices stack instead of colliding.
+        let runningTotalMs = 0;
+        sanitized.laps.forEach(lapEntry => {
+          runningTotalMs += lapEntry.durationMs;
+          lapEntry.splitTimeMs = runningTotalMs;
+        });
+        // 4. The banked total is the sum of all durations (== the last cumulative split). Keep
+        //    the floor and the stopped-state clamp, now expressed against that sum.
+        if (sanitized.accumulatedBeforeSegmentMs < runningTotalMs) {
+          sanitized.accumulatedBeforeSegmentMs = runningTotalMs;
         }
-        // v2.25.0 — the opposite drift. When the activity is STOPPED, its banked total must
-        // EQUAL the last lap's split: every session-ending path (manual Stop, timed auto-stop,
-        // New session) sets the banked total and the new lap's split to the same value. A banked
-        // total sitting ABOVE the last split with no lap to back it is duplicated time — from a
-        // pre-auto-lap build or a cross-device merge — and it double-counts into the lifetime
-        // total, inflating the daimoku/campaign figure. Clamp it down to the laps, which are the
-        // true record. Guarded to gaps beyond the tiny-segment threshold, so genuine sub-threshold
-        // time from a quick Stop (never lapped by design) is preserved.
         if (!sanitized.isRunning
-            && sanitized.accumulatedBeforeSegmentMs - highestSplitMs > AUTO_COMMIT_THRESHOLD_MS) {
-          sanitized.accumulatedBeforeSegmentMs = highestSplitMs;
+            && sanitized.accumulatedBeforeSegmentMs - runningTotalMs > AUTO_COMMIT_THRESHOLD_MS) {
+          sanitized.accumulatedBeforeSegmentMs = runningTotalMs;
         }
+
       }
       return sanitized;
     }
@@ -3459,7 +3482,7 @@
       const lastSplitMs = currentActivity.laps.length
         ? currentActivity.laps[currentActivity.laps.length - 1].splitTimeMs : 0;
       const newEntry = {
-        lapId: currentActivity.nextLapId++,
+        lapId: generateUniqueLapId(),
         splitTimeMs: lastSplitMs + 1000, // synthetic 1s step keeps duration math harmless
         recordedAtWallClockMs: Date.now(),
         lastModifiedMs: Date.now(),
@@ -3571,8 +3594,9 @@
         const uncommittedDurationMs = totalAtStopMs - lastCommittedSplitMs;
         if (uncommittedDurationMs >= AUTO_COMMIT_THRESHOLD_MS) {
           currentActivity.laps.push({
-            lapId: currentActivity.nextLapId++,
+            lapId: generateUniqueLapId(),
             splitTimeMs: totalAtStopMs,
+            durationMs: uncommittedDurationMs, // v2.29.0: self-contained length for clean merges
             recordedAtWallClockMs: Date.now(),
             lastModifiedMs: Date.now(),
           });
@@ -3607,7 +3631,19 @@
         return;
       }
       const boundedTargetMs = Math.max(targetEpochMs, activityObject.segmentStartTimestamp);
-      const totalAtStopMs = activityObject.accumulatedBeforeSegmentMs + (boundedTargetMs - activityObject.segmentStartTimestamp);
+      // v2.28.0: cap the credited segment at the armed duration. A cross-device merge can adopt
+      // another device's OLDER segmentStartTimestamp (the forward-only "keep the further-along
+      // session" rule in mergeActivity), which makes (boundedTarget - segmentStart) exceed the
+      // duration the user actually armed — e.g. logging 2h20m for a 20-minute timer. The armed
+      // duration is recoverable from timedSessionMinutes, which cannot change while a countdown
+      // is active (the pill blocks interaction), so clamp to it. Falls back to the raw span if
+      // the duration is somehow unset, preserving the original behavior for that edge.
+      const rawSegmentMs = boundedTargetMs - activityObject.segmentStartTimestamp;
+      const armedDurationMs = (typeof activityObject.timedSessionMinutes === 'number' && activityObject.timedSessionMinutes > 0)
+        ? activityObject.timedSessionMinutes * 60000
+        : rawSegmentMs;
+      const creditedSegmentMs = Math.min(rawSegmentMs, armedDurationMs);
+      const totalAtStopMs = activityObject.accumulatedBeforeSegmentMs + creditedSegmentMs;
       activityObject.accumulatedBeforeSegmentMs = totalAtStopMs;
       activityObject.segmentStartTimestamp = null;
       activityObject.isRunning = false;
@@ -3617,8 +3653,9 @@
       const uncommittedDurationMs = totalAtStopMs - lastCommittedSplitMs;
       if (uncommittedDurationMs >= AUTO_COMMIT_THRESHOLD_MS) {
         activityObject.laps.push({
-          lapId: activityObject.nextLapId++,
+          lapId: generateUniqueLapId(),
           splitTimeMs: totalAtStopMs,
+          durationMs: uncommittedDurationMs, // v2.29.0: self-contained length for clean merges
           recordedAtWallClockMs: boundedTargetMs,
           lastModifiedMs: Date.now(),
         });
@@ -3703,8 +3740,9 @@
         const uncommittedDurationMs = totalAtBankMs - lastCommittedSplitMs;
         if (uncommittedDurationMs >= AUTO_COMMIT_THRESHOLD_MS) {
           currentActivity.laps.push({
-            lapId: currentActivity.nextLapId++,
+            lapId: generateUniqueLapId(),
             splitTimeMs: totalAtBankMs,
+            durationMs: uncommittedDurationMs, // v2.29.0: self-contained length for clean merges
             recordedAtWallClockMs: Date.now(),
             lastModifiedMs: Date.now(),
           });
@@ -3799,7 +3837,11 @@
         () => {
           // Remove the boundary at lapIndexToMerge - 1; the lap at lapIndexToMerge keeps its
           // splitTimeMs and now spans from start-of-previous-lap. Total time unchanged.
+          // v2.29.0: fold the removed lap's length into the kept lap's durationMs (the source of
+          // truth) so the heal keeps the combined length instead of shrinking the total.
+          const combinedDurationMs = getLapDurationMs(lapIndexToMerge - 1) + getLapDurationMs(lapIndexToMerge);
           currentActivity.laps.splice(lapIndexToMerge - 1, 1);
+          currentActivity.laps[lapIndexToMerge - 1].durationMs = combinedDurationMs;
           stampActivityModified(currentActivity);
           commitChange();
         }
@@ -4186,6 +4228,9 @@
         for (let shiftIndex = lapIndex; shiftIndex < currentActivity.laps.length; shiftIndex++) {
           currentActivity.laps[shiftIndex].splitTimeMs += deltaMs;
         }
+        // v2.29.0: the edited lap's own length changed — update durationMs (the source of truth)
+        // so the heal doesn't recompute splits from a stale value and silently revert the edit.
+        currentActivity.laps[lapIndex].durationMs = parsedMs;
         adjustTotalByMs(currentActivity, deltaMs);
         // Item 3: apply any change to the recorded date/time of this lap
         if (editModalDateTimeRow.style.display !== 'none') {
@@ -5696,7 +5741,8 @@
         localStorage.removeItem('chronograph:timedSessionMinutes:v1');
       } catch (migrationError) { /* migration is best-effort */ }
     })();
-    resumeTimedSessionIfAny();
+    // v2.26.0: resumeTimedSessionIfAny() moved into the async init below — it must run AFTER
+    // loadPersistedStateFromStorage(), not here during parse (see the init IIFE for why).
     requestAnimationFrame(animationFrameTick);
 
     // ============ Supabase cloud sync ============
@@ -6280,38 +6326,6 @@
         ? syncDebugLog.map(e => `<div class="${e.isError ? 'err' : ''}">${e.stamp} ${escapeForLog(e.message)}</div>`).join('')
         : '<div>No events yet.</div>';
       logEl.scrollTop = logEl.scrollHeight;
-
-      // TEMP DIAG (remove after reading): read-only drift readout for the current activity.
-      // Lives inside the diagnostics panel so it stays hidden behind the cloud icon and is
-      // never shown on the main screen. Pure read — touches no state, writes nothing.
-      const driftEl = document.getElementById('diagDrift');
-      if (driftEl) {
-        const diagActivity = getCurrentActivity();
-        if (!diagActivity || !Array.isArray(diagActivity.laps)) {
-          driftEl.textContent = 'drift: no current activity';
-        } else {
-          const MS_PER_MINUTE = 60000;
-          const asMinutes = ms => (ms / MS_PER_MINUTE).toFixed(2) + 'm';
-          const bankedMs = typeof diagActivity.accumulatedBeforeSegmentMs === 'number' ? diagActivity.accumulatedBeforeSegmentMs : 0;
-          const lapCount = diagActivity.laps.length;
-          const lastLapSplitMs = lapCount > 0 ? diagActivity.laps[lapCount - 1].splitTimeMs : 0;
-          const lastThreeLaps = diagActivity.laps.slice(-3).map((lapEntry, offsetIndex) => {
-            const baseIndex = lapCount - Math.min(3, lapCount) + offsetIndex;
-            const previousSplitMs = baseIndex === 0 ? 0 : diagActivity.laps[baseIndex - 1].splitTimeMs;
-            const lapDurationMs = lapEntry.splitTimeMs - previousSplitMs;
-            const whenText = lapEntry.recordedAtWallClockMs ? new Date(lapEntry.recordedAtWallClockMs).toLocaleString() : 'no-timestamp';
-            return `  #${baseIndex + 1}: dur ${asMinutes(lapDurationMs)} · split ${asMinutes(lapEntry.splitTimeMs)} · ${whenText}`;
-          }).join('\n');
-          driftEl.textContent =
-            `DIAG · ${diagActivity.activityName}\n`
-            + `banked total: ${asMinutes(bankedMs)}\n`
-            + `last lap split: ${asMinutes(lastLapSplitMs)}\n`
-            + `DRIFT (banked − lastSplit): ${asMinutes(bankedMs - lastLapSplitMs)}\n`
-            + `isRunning: ${diagActivity.isRunning} · segmentStart: ${diagActivity.segmentStartTimestamp === null ? 'null' : 'set'}\n`
-            + `lap count: ${lapCount}\n`
-            + `last ${Math.min(3, lapCount)} laps:\n${lastThreeLaps || '  (none)'}`;
-        }
-      }
     }
     function escapeForLog(text) {
       return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -6478,6 +6492,13 @@
     (async () => {
       loadSavedTheme();
       await loadPersistedStateFromStorage();
+      // v2.26.0: resume armed countdowns AFTER local state is loaded. This previously ran
+      // during initial parse, before loadPersistedStateFromStorage populated appState — so on
+      // every reopen it searched an empty activity list, matched nothing, and dropped every
+      // countdown (persisting an empty list) while the activities themselves loaded a moment
+      // later and kept running. That is the "timed session vanished on reopen but the stopwatch
+      // kept going" report, and it was worst with multiple activities running at once.
+      resumeTimedSessionIfAny();
       renderAll();
       await initSupabase();
     })();
