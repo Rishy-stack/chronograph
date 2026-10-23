@@ -444,6 +444,37 @@
     }
     .timed-chip.is-selected { color: var(--color-text-primary); border-color: var(--color-text-muted); }
 
+    /* v2.34.0: timer choices sheet (tap the yellow timer button while it counts) */
+    .timer-choices-heading {
+      font-family: var(--font-ui); font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase;
+      color: var(--color-text-muted); text-align: center; margin-bottom: 4px;
+    }
+    .timer-choices-progress {
+      font-family: var(--font-ui); font-size: 15px; color: var(--color-text-primary);
+      text-align: center; margin-bottom: 16px; font-variant-numeric: tabular-nums;
+    }
+    .timer-choice-button {
+      display: flex; gap: 14px; align-items: center; width: 100%; text-align: left;
+      padding: 14px 16px; margin: 0 0 10px; border-radius: 14px;
+      border: 1px solid var(--color-border); background: var(--color-surface-raised);
+      color: var(--color-text-primary); font-family: var(--font-ui); cursor: pointer;
+    }
+    .timer-choice-button:active { transform: scale(0.98); }
+    .timer-choice-button.is-danger { background: var(--color-accent-stop-bg); }
+    .timer-choice-button.is-danger .timer-choice-icon,
+    .timer-choice-button.is-danger .timer-choice-title { color: var(--color-accent-stop-text); }
+    .timer-choice-icon { flex: 0 0 26px; display: flex; justify-content: center; }
+    .timer-choice-icon svg { display: block; }
+    .timer-choice-title { display: block; font-size: 16px; font-weight: 600; }
+    .timer-choice-detail {
+      display: block; font-size: 13px; color: var(--color-text-muted); margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+    .timer-choices-close {
+      display: block; width: 100%; padding: 8px; background: none; border: none; cursor: pointer;
+      font-family: var(--font-ui); font-size: 15px; font-weight: 600; color: var(--color-text-muted);
+    }
+
     /* Prayers / Goals (v2.13.0): a quiet card between progress and the timed pill.
        Same soft-surface language as the campaign section; both themes via vars. */
     /* v2.17.0: slim single-line preview (was a 2-line card) — tap opens the sheet. */
@@ -1960,13 +1991,39 @@
     </div>
   </div>
 
+  <!-- v2.34.0: timer choices, opened by tapping the yellow timer button while it counts -->
+  <div class="sheet-backdrop" id="timerChoicesSheetBackdrop">
+    <div class="sheet">
+      <span class="sheet-handle"></span>
+      <div class="timer-choices-heading" id="timerChoicesHeading">Timer</div>
+      <div class="timer-choices-progress" id="timerChoicesProgress"></div>
+      <button class="timer-choice-button" id="timerChoicePauseButton">
+        <span class="timer-choice-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M9 5v14M15 5v14"/></svg></span>
+        <span><span class="timer-choice-title">Pause</span><span class="timer-choice-detail" id="timerChoicePauseDetail"></span></span>
+      </button>
+      <button class="timer-choice-button" id="timerChoiceKeepButton">
+        <span class="timer-choice-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></span>
+        <span><span class="timer-choice-title">Start over, keep time</span><span class="timer-choice-detail" id="timerChoiceKeepDetail"></span></span>
+      </button>
+      <button class="timer-choice-button is-danger" id="timerChoiceDiscardButton">
+        <span class="timer-choice-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg></span>
+        <span><span class="timer-choice-title">Start over, discard time</span><span class="timer-choice-detail" id="timerChoiceDiscardDetail"></span></span>
+      </button>
+      <button class="timer-choice-button" id="timerChoiceTurnOffButton">
+        <span class="timer-choice-icon"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 3v9"/><path d="M6.4 6.4a8 8 0 1 0 11.2 0"/></svg></span>
+        <span><span class="timer-choice-title">Turn timer off</span><span class="timer-choice-detail">Keeps running with no countdown and no auto-stop.</span></span>
+      </button>
+      <button class="timer-choices-close" id="timerChoicesCloseButton">Close</button>
+    </div>
+  </div>
+
   <!-- Goal-met celebration overlay (populated + activated by JS, once per day per goal) -->
   <div class="goal-celebration" id="goalCelebration" aria-hidden="true"></div>
 
   <script>
     // ============ Version ============
     // Bump on every change so the live build is identifiable (shown in Account sheet).
-    const APP_VERSION = '2.33.0';
+    const APP_VERSION = '2.34.0';
 
     // Timed sessions shorter than this are treated as accidental taps and not logged as their
     // own lap. Shared by Stop's auto-commit and the "New session" (bank-and-reset) button.
@@ -2005,6 +2062,11 @@
     // stopped retroactively crediting exactly the target. Nothing here is synced.
     const TIMED_SESSION_ACTIVE_KEY = 'chronograph:timedSessionActive:v1';
     const TIMED_SESSION_CHOICES = [5, 10, 15, 20, 30, 45, 60, 90];
+    // v2.34.0: the running countdown now also lives on the activity (timedSessionEndsAtMs), so it
+    // syncs: it survives a reinstall and shows (and ends) on every signed-in device. The device list
+    // above is kept as this device's copy. A countdown that ends this much later than its end time
+    // ended while the app was asleep or closed.
+    const LATE_AUTO_STOP_THRESHOLD_MS = 10000;
 
     // v2.14.0: the chosen auto-stop duration now lives PER ACTIVITY (activity.timedSessionMinutes),
     // so each activity remembers its own timer independently and it syncs with the activity.
@@ -2016,6 +2078,7 @@
     function setActivityTimedMinutes(activityObject, minutesValue) {
       if (!activityObject) return;
       activityObject.timedSessionMinutes = minutesValue;
+      activityObject.timedSessionPausedRemainingMs = null; // v2.34.0: a new choice starts the next run fresh
       stampActivityModified(activityObject);
       commitChange();
     }
@@ -2042,11 +2105,17 @@
     function armTimedSession(activityId, targetEpochMs) {
       activeTimedSessions.set(activityId, targetEpochMs);
       persistActiveTimedSessions();
+      // v2.34.0: also on the activity, so the countdown syncs to every device.
+      const timedActivity = appState.activities.find(activityEntry => activityEntry.activityId === activityId);
+      if (timedActivity) timedActivity.timedSessionEndsAtMs = targetEpochMs;
     }
     // Clear ONE activity's countdown. The wake lock is shared, so it is only released
     // once no countdown remains pending — otherwise stopping one activity would drop the
     // screen lock while another is still counting down.
     function clearTimedSessionFor(activityId) {
+      // v2.34.0: clear the synced countdown on the activity too (even if this device's list lacks it).
+      const timedActivity = appState.activities.find(activityEntry => activityEntry.activityId === activityId);
+      if (timedActivity) timedActivity.timedSessionEndsAtMs = null;
       if (!activeTimedSessions.has(activityId)) return;
       activeTimedSessions.delete(activityId);
       persistActiveTimedSessions();
@@ -2057,6 +2126,46 @@
       activeTimedSessions.clear();
       try { localStorage.removeItem(TIMED_SESSION_ACTIVE_KEY); } catch (storageError) { /* storage unavailable */ }
       releaseTimedSessionWakeLock();
+    }
+    // v2.34.0: the session saved when a countdown ends on its own gets an id made from the end
+    // time, so every device that ends the same countdown saves the same session (one id), and the
+    // sync merge keeps one copy instead of adding it twice.
+    function getAutoStopLapId(targetEpochMs) {
+      return Math.round(targetEpochMs) * 1000 + 999;
+    }
+    // v2.34.0: when a countdown is ended by hand (Stop, Pause, Start over, Turn timer off, or the ✕ on
+    // the running session), record the id its automatic end would have used as deleted. A device
+    // that missed this change and later ends the same countdown on its own then cannot add that
+    // session when the copies merge.
+    function markAutoStopSessionAsDeleted(activityObject) {
+      if (!activityObject || typeof activityObject.timedSessionEndsAtMs !== 'number') return;
+      const autoStopLapId = getAutoStopLapId(activityObject.timedSessionEndsAtMs);
+      if (activityObject.laps.some(lapEntry => lapEntry.lapId === autoStopLapId)) return; // already saved: keep it
+      if (!Array.isArray(activityObject.deletedLapIds)) activityObject.deletedLapIds = [];
+      if (!activityObject.deletedLapIds.includes(autoStopLapId)) activityObject.deletedLapIds.push(autoStopLapId);
+    }
+    // v2.34.0: restart this activity's countdown at its full length from now (Start over, discard
+    // the running session). The old countdown's automatic end is recorded as deleted first.
+    function restartTimedSessionCountdown(activityObject) {
+      markAutoStopSessionAsDeleted(activityObject);
+      const fullTimedMinutes = getActivityTimedMinutes(activityObject);
+      if (fullTimedMinutes != null) {
+        armTimedSession(activityObject.activityId, Date.now() + fullTimedMinutes * 60000);
+      } else {
+        clearTimedSessionFor(activityObject.activityId);
+      }
+    }
+    // v2.34.0: rebuild this device's countdown list from the activities (after another device's
+    // changes are merged in, or another account's data is loaded).
+    function rebuildActiveTimedSessionsFromActivities() {
+      activeTimedSessions.clear();
+      appState.activities.forEach(activityEntry => {
+        if (activityEntry.isRunning && typeof activityEntry.timedSessionEndsAtMs === 'number') {
+          activeTimedSessions.set(activityEntry.activityId, activityEntry.timedSessionEndsAtMs);
+        }
+      });
+      persistActiveTimedSessions();
+      if (activeTimedSessions.size === 0) releaseTimedSessionWakeLock();
     }
     async function requestTimedSessionWakeLock() {
       // Best-effort: keeps the screen on during a timed session where supported.
@@ -2204,6 +2313,8 @@
         chantTargetTotal: 0,                     // chant activities: cumulative daimoku goal (e.g. 1,000,000); 0 = none
         campaignStartTotal: 0,                   // chant activities: daimoku total when the current campaign began (reset marker)
         timedSessionMinutes: null,               // this activity's auto-stop duration in minutes; null = off (per-activity, v2.14.0)
+        timedSessionEndsAtMs: null,              // v2.34.0: when the running countdown ends (wall-clock ms); null = none. Syncs.
+        timedSessionPausedRemainingMs: null,     // v2.34.0: countdown time left after Pause; the next Start continues from it
       };
     }
 
@@ -2416,6 +2527,19 @@
         sanitized.laps = sanitized.laps.filter(lapEntry => !tombstoned.has(lapEntry.lapId));
       }
       if (sanitized.isRunning && sanitized.segmentStartTimestamp === null) sanitized.isRunning = false;
+      // v2.34.0: the running countdown (end time) and a paused countdown (time left) sync with the
+      // activity. An end time belongs to a running activity and time left to a stopped one. A
+      // countdown whose automatic end was cancelled by hand on another device is dropped.
+      sanitized.timedSessionEndsAtMs = (sanitized.isRunning && typeof rawActivity.timedSessionEndsAtMs === 'number'
+        && rawActivity.timedSessionEndsAtMs > 0) ? Math.round(rawActivity.timedSessionEndsAtMs) : null;
+      if (sanitized.timedSessionEndsAtMs !== null
+          && sanitized.deletedLapIds.includes(getAutoStopLapId(sanitized.timedSessionEndsAtMs))) {
+        sanitized.timedSessionEndsAtMs = null;
+      }
+      sanitized.timedSessionPausedRemainingMs = (!sanitized.isRunning
+        && typeof rawActivity.timedSessionPausedRemainingMs === 'number'
+        && rawActivity.timedSessionPausedRemainingMs > 0 && rawActivity.timedSessionPausedRemainingMs <= 1439 * 60000)
+        ? Math.round(rawActivity.timedSessionPausedRemainingMs) : null;
       // v2.18.0 — SELF-HEAL (runs on every load AND every merge, since all incoming
       // state passes through here). splitTimeMs is CUMULATIVE, so the banked total must
       // always be >= the last lap's split. A cross-device merge can clobber the
@@ -2896,6 +3020,9 @@
     }
 
     function renderTimedSessionRow() {
+      // v2.34.0: keep the timer choices sheet current while it is open (it closes itself once the
+      // countdown is over or was ended on another device).
+      if (document.getElementById('timerChoicesSheetBackdrop').classList.contains('is-visible')) renderTimerChoicesSheet();
       const currentActivity = getCurrentActivity();
       if (!currentActivity || activityIsCount(currentActivity)) {
         timedSessionRow.style.display = 'none';
@@ -2935,6 +3062,11 @@
           ? Math.min(1, Math.max(0, 1 - (currentTargetEpochMs - Date.now()) / chosenDurationMs))
           : 0;
         timedSessionPill.style.setProperty('--timed-elapsed-percent', `${(elapsedShare * 100).toFixed(1)}%`);
+      } else if (activityTimedMinutes != null && !currentActivity.isRunning
+          && typeof currentActivity.timedSessionPausedRemainingMs === 'number') {
+        // v2.34.0: paused — the next Start continues the countdown from the time left.
+        timedSessionPill.className = 'timed-pill is-armed';
+        timedSessionPill.innerHTML = `${TIMED_PILL_ICON_SVG}Paused · ${formatCountdownRemaining(currentActivity.timedSessionPausedRemainingMs)} left`;
       } else if (activityTimedMinutes != null) {
         timedSessionPill.className = 'timed-pill is-armed';
         timedSessionPill.innerHTML = `${TIMED_PILL_ICON_SVG}${formatTimedMinutesLabel(activityTimedMinutes)}`;
@@ -2942,6 +3074,46 @@
         timedSessionPill.className = 'timed-pill';
         timedSessionPill.innerHTML = `${TIMED_PILL_ICON_SVG}Timed`;
       }
+    }
+
+    // ============ Timer choices sheet (v2.34.0) ============
+    // Opened by tapping the yellow timer button while it counts: Pause, Start over (keep or
+    // discard the time so far), Turn timer off. Stop keeps its meaning: "I'm done".
+    function formatTimedSessionDone(doneMs) {
+      const totalSeconds = Math.max(0, Math.floor(doneMs / 1000));
+      return `${Math.floor(totalSeconds / 60)}:${String(totalSeconds % 60).padStart(2, '0')}`;
+    }
+    function formatTimerChoicesHeading(totalMinutes) {
+      if (totalMinutes == null) return 'Timer';
+      return totalMinutes % 60 === 0 ? `${totalMinutes / 60}-hour timer` : `${totalMinutes}-minute timer`;
+    }
+    function setTextIfChanged(elementId, newText) {
+      const targetElement = document.getElementById(elementId);
+      if (targetElement.textContent !== newText) targetElement.textContent = newText;
+    }
+    function renderTimerChoicesSheet() {
+      const currentActivity = getCurrentActivity();
+      const currentTargetEpochMs = currentActivity ? getTimedSessionTarget(currentActivity.activityId) : null;
+      if (!currentActivity || !currentActivity.isRunning || currentTargetEpochMs === null) {
+        hideStatsSheet('timerChoicesSheetBackdrop');
+        return;
+      }
+      const fullTimedMinutes = getActivityTimedMinutes(currentActivity);
+      const lastCommittedSplitMs = currentActivity.laps.length > 0
+        ? currentActivity.laps[currentActivity.laps.length - 1].splitTimeMs
+        : 0;
+      const doneText = formatTimedSessionDone(getCurrentTotalElapsedMs() - lastCommittedSplitMs);
+      const leftText = formatCountdownRemaining(currentTargetEpochMs - Date.now());
+      const fullText = fullTimedMinutes != null ? formatCountdownRemaining(fullTimedMinutes * 60000) : '';
+      setTextIfChanged('timerChoicesHeading', formatTimerChoicesHeading(fullTimedMinutes));
+      setTextIfChanged('timerChoicesProgress', `${doneText} done · ${leftText} left`);
+      setTextIfChanged('timerChoicePauseDetail', `Saves the ${doneText}. Start later continues from ${leftText} left.`);
+      setTextIfChanged('timerChoiceKeepDetail', `Saves the ${doneText}. Timer starts again at ${fullText}.`);
+      setTextIfChanged('timerChoiceDiscardDetail', `Throws away the ${doneText}. Timer starts again at ${fullText}.`);
+    }
+    function openTimerChoicesSheet() {
+      renderTimerChoicesSheet();
+      showStatsSheet('timerChoicesSheetBackdrop');
     }
 
     // ============ Prayers / Goals — UI (v2.13.0) ============
@@ -3798,6 +3970,7 @@
         currentActivity.segmentStartTimestamp = null;
         currentActivity.isRunning = false;
         // v2.12.0: a manual Stop cancels any pending countdown for this activity.
+        markAutoStopSessionAsDeleted(currentActivity); // v2.34.0: ended by hand
         clearTimedSessionFor(currentActivity.activityId);
         // Item 4: auto-commit the time since the last lap as a session, so stats
         // capture the work without needing a manual Lap press. Ignore tiny segments.
@@ -3824,9 +3997,14 @@
         // v2.12.0/v2.14.0: arm the countdown from THIS activity's selected duration.
         const armMinutes = getActivityTimedMinutes(currentActivity);
         if (armMinutes != null) {
-          armTimedSession(currentActivity.activityId, currentActivity.segmentStartTimestamp + armMinutes * 60000);
+          // v2.34.0: after Pause, continue from the time that was left instead of the full duration.
+          const pausedRemainingMs = currentActivity.timedSessionPausedRemainingMs;
+          const countdownLengthMs = (typeof pausedRemainingMs === 'number' && pausedRemainingMs > 0)
+            ? pausedRemainingMs : armMinutes * 60000;
+          armTimedSession(currentActivity.activityId, currentActivity.segmentStartTimestamp + countdownLengthMs);
           requestTimedSessionWakeLock();
         }
+        currentActivity.timedSessionPausedRemainingMs = null; // v2.34.0: used by this Start
         stampActivityModified(currentActivity);
       }
       commitChange();
@@ -3855,7 +4033,14 @@
       const armedDurationMs = (typeof activityObject.timedSessionMinutes === 'number' && activityObject.timedSessionMinutes > 0)
         ? activityObject.timedSessionMinutes * 60000
         : rawSegmentMs;
-      const creditedSegmentMs = Math.min(rawSegmentMs, armedDurationMs);
+      // v2.34.0: every device that ends this countdown on its own saves the very same session: the
+      // id comes from the end time, and the modified stamp moves just one step past the activity's
+      // last change (so a real change made later on another device still wins the merge). If that
+      // session is already saved here (a merge brought the countdown back), its time is not added again.
+      const autoStopLapId = getAutoStopLapId(targetEpochMs);
+      const autoStopSessionAlreadySaved = activityObject.laps.some(lapEntry => lapEntry.lapId === autoStopLapId);
+      const autoStopModifiedMs = (activityObject.lastModifiedMs || 0) + 1;
+      const creditedSegmentMs = autoStopSessionAlreadySaved ? 0 : Math.min(rawSegmentMs, armedDurationMs);
       const totalAtStopMs = activityObject.accumulatedBeforeSegmentMs + creditedSegmentMs;
       activityObject.accumulatedBeforeSegmentMs = totalAtStopMs;
       activityObject.segmentStartTimestamp = null;
@@ -3864,17 +4049,20 @@
         ? activityObject.laps[activityObject.laps.length - 1].splitTimeMs
         : 0;
       const uncommittedDurationMs = totalAtStopMs - lastCommittedSplitMs;
-      if (uncommittedDurationMs >= AUTO_COMMIT_THRESHOLD_MS) {
+      if (uncommittedDurationMs >= AUTO_COMMIT_THRESHOLD_MS && !autoStopSessionAlreadySaved) {
         activityObject.laps.push({
-          lapId: generateUniqueLapId(),
+          lapId: autoStopLapId,
           splitTimeMs: totalAtStopMs,
           durationMs: uncommittedDurationMs, // v2.29.0: self-contained length for clean merges
           recordedAtWallClockMs: boundedTargetMs,
-          lastModifiedMs: Date.now(),
+          lastModifiedMs: autoStopModifiedMs,
         });
       }
-      stampActivityModified(activityObject);
+      activityObject.lastModifiedMs = autoStopModifiedMs;
       clearTimedSessionFor(activityObject.activityId);
+      // v2.34.0: this countdown ended while the app was asleep or closed, so another device may have
+      // stopped or restarted this timer meanwhile. Read and merge the cloud copy before sending this.
+      if (Date.now() - boundedTargetMs > LATE_AUTO_STOP_THRESHOLD_MS) readCloudCopyBeforeSending();
       commitChange();
       // Chime is isolated AFTER state is committed and re-rendered, so even if the
       // audio API throws/blocks (iOS without a recent gesture) the stop still lands
@@ -3923,12 +4111,20 @@
         const activityObject = appState.activities.find(a => a.activityId === entry.activityId);
         // Drop countdowns whose activity is gone, was stopped elsewhere, or isn't running.
         if (!activityObject || !activityObject.isRunning || activityObject.segmentStartTimestamp === null) return;
-        if (Date.now() >= entry.targetEpochMs) {
+        // v2.34.0: a countdown started before this version was kept only on this device. Copy it
+        // onto the activity so it syncs from now on (no modified stamp: an older copy here must
+        // not win a merge over newer changes made on another device).
+        if (typeof activityObject.timedSessionEndsAtMs !== 'number') activityObject.timedSessionEndsAtMs = entry.targetEpochMs;
+      });
+      // v2.34.0: countdowns come from the activities (they sync), not only from this device's list.
+      appState.activities.forEach(activityObject => {
+        if (!activityObject.isRunning || typeof activityObject.timedSessionEndsAtMs !== 'number') return;
+        if (Date.now() >= activityObject.timedSessionEndsAtMs) {
           // Finished while the app was closed/locked — settle it retroactively.
-          stopTimedSessionAtTarget(activityObject, entry.targetEpochMs);
+          stopTimedSessionAtTarget(activityObject, activityObject.timedSessionEndsAtMs);
           return;
         }
-        activeTimedSessions.set(entry.activityId, entry.targetEpochMs);
+        activeTimedSessions.set(activityObject.activityId, activityObject.timedSessionEndsAtMs);
         anyPending = true;
       });
       persistActiveTimedSessions();
@@ -3967,6 +4163,7 @@
         // duration and it was the one counting down), so the pill matches the new session
         // instead of keeping the old target.
         if (getTimedSessionTarget(currentActivity.activityId) !== null) {
+          markAutoStopSessionAsDeleted(currentActivity); // v2.34.0: the old countdown was ended by hand
           const reArmMinutes = getActivityTimedMinutes(currentActivity);
           if (reArmMinutes != null) {
             armTimedSession(currentActivity.activityId, currentActivity.segmentStartTimestamp + reArmMinutes * 60000);
@@ -4003,6 +4200,7 @@
             // v2.14.0: a full reset stops the activity, so cancel any countdown armed
             // against it (otherwise it lingers until the next tick self-heals it).
             clearTimedSessionFor(currentActivity.activityId);
+            currentActivity.timedSessionPausedRemainingMs = null; // v2.34.0: the next timer starts fresh
             // Lifetime daimoku is now 0, so the campaign marker must reset too (else the
             // bar would read a stale start point). The target itself is kept.
             currentActivity.campaignStartTotal = 0;
@@ -4025,9 +4223,76 @@
         'Discard',
         () => {
           adjustTotalByMs(currentActivity, -liveDurationMs);
+          // v2.34.0: if this session's countdown is running, restart it at its full length (it
+          // used to keep the old end time, so the timer showed less time than the new session).
+          if (currentActivity.isRunning && getTimedSessionTarget(currentActivity.activityId) !== null) {
+            restartTimedSessionCountdown(currentActivity);
+            stampActivityModified(currentActivity);
+          }
           commitChange();
         }
       );
+    }
+
+    // ============ Actions: timer choices (v2.34.0) ============
+    // Pause: save the time so far (as Stop does) and keep the time left, so the next Start
+    // continues the countdown from there.
+    function handleTimedSessionPausePress() {
+      const currentActivity = getCurrentActivity();
+      if (!currentActivity || !currentActivity.isRunning) return;
+      const currentTargetEpochMs = getTimedSessionTarget(currentActivity.activityId);
+      if (currentTargetEpochMs === null) return;
+      const remainingMs = currentTargetEpochMs - Date.now();
+      if (remainingMs > 0) currentActivity.timedSessionPausedRemainingMs = Math.round(remainingMs);
+      handleStartStopPress(); // Stop: saves the session so far and ends this countdown
+    }
+
+    // Start over, keep time: the same as "New session" — saves the time so far and restarts the
+    // countdown at its full length.
+    function handleTimedSessionStartOverKeepPress() {
+      const currentActivity = getCurrentActivity();
+      if (!currentActivity || !currentActivity.isRunning || getTimedSessionTarget(currentActivity.activityId) === null) return;
+      handleLapOrResetPress();
+    }
+
+    // Start over, discard time: throws away the running session's time (after a confirmation, as
+    // the ✕ on the running session does) and restarts the countdown at its full length.
+    function handleTimedSessionStartOverDiscardPress() {
+      const currentActivity = getCurrentActivity();
+      if (!currentActivity || !currentActivity.isRunning || getTimedSessionTarget(currentActivity.activityId) === null) return;
+      const fullTimedMinutes = getActivityTimedMinutes(currentActivity);
+      const lastCommittedSplitMs = currentActivity.laps.length > 0
+        ? currentActivity.laps[currentActivity.laps.length - 1].splitTimeMs
+        : 0;
+      const doneText = formatTimedSessionDone(getCurrentTotalElapsedMs() - lastCommittedSplitMs);
+      const fullText = fullTimedMinutes != null ? formatCountdownRemaining(fullTimedMinutes * 60000) : '';
+      openConfirmModal(
+        'Start Over',
+        `Throw away ${doneText} and start the timer again at ${fullText}?`,
+        'Discard',
+        () => {
+          // The countdown may have ended (and saved the session) while this question was open.
+          if (!currentActivity.isRunning || getTimedSessionTarget(currentActivity.activityId) === null) return;
+          const lastSplitAtConfirmMs = currentActivity.laps.length > 0
+            ? currentActivity.laps[currentActivity.laps.length - 1].splitTimeMs
+            : 0;
+          const liveDurationAtConfirmMs = getCurrentTotalElapsedMs() - lastSplitAtConfirmMs;
+          if (liveDurationAtConfirmMs > 0) adjustTotalByMs(currentActivity, -liveDurationAtConfirmMs);
+          restartTimedSessionCountdown(currentActivity);
+          stampActivityModified(currentActivity);
+          commitChange();
+        }
+      );
+    }
+
+    // Turn timer off: the session keeps running with no countdown and no auto-stop, and the
+    // timer setting goes to Off (as choosing "Off" does).
+    function handleTimedSessionTurnOffPress() {
+      const currentActivity = getCurrentActivity();
+      if (!currentActivity) return;
+      markAutoStopSessionAsDeleted(currentActivity);
+      clearTimedSessionFor(currentActivity.activityId);
+      setActivityTimedMinutes(currentActivity, null);
     }
 
     function openEditModalForLiveLap() {
@@ -6003,10 +6268,23 @@
       const currentActivity = getCurrentActivity();
       const countingHere = currentActivity
         && getTimedSessionTarget(currentActivity.activityId) !== null && currentActivity.isRunning;
-      if (countingHere) return; // no accidental cancel — Stop ends the session
+      if (countingHere) { openTimerChoicesSheet(); return; } // v2.34.0: timer choices; Stop still ends the session
       timedSessionPickerOpen = !timedSessionPickerOpen;
       renderTimedSessionRow();
     });
+    // v2.34.0: timer choices sheet buttons (each closes the sheet first)
+    [
+      ['timerChoicePauseButton', handleTimedSessionPausePress],
+      ['timerChoiceKeepButton', handleTimedSessionStartOverKeepPress],
+      ['timerChoiceDiscardButton', handleTimedSessionStartOverDiscardPress],
+      ['timerChoiceTurnOffButton', handleTimedSessionTurnOffPress],
+    ].forEach(([choiceButtonId, choiceHandler]) => {
+      document.getElementById(choiceButtonId).addEventListener('click', () => {
+        hideStatsSheet('timerChoicesSheetBackdrop');
+        choiceHandler();
+      });
+    });
+    document.getElementById('timerChoicesCloseButton').addEventListener('click', () => hideStatsSheet('timerChoicesSheetBackdrop'));
     loadPrayersForCurrentUser();
     renderPrayerCard();
     // v2.14.0: one-time migration — if a pre-v2.14 global timer selection exists, apply it
@@ -6232,6 +6510,13 @@
       return Object.values(lapsById).sort((a, b) => a.splitTimeMs - b.splitTimeMs);
     }
 
+    // v2.34.0: true when endingActivity recorded the other copy's countdown as ended by hand.
+    function hasEndedCountdownOf(endingActivity, otherActivity) {
+      return typeof otherActivity.timedSessionEndsAtMs === 'number'
+        && Array.isArray(endingActivity.deletedLapIds)
+        && endingActivity.deletedLapIds.includes(getAutoStopLapId(otherActivity.timedSessionEndsAtMs));
+    }
+
     function mergeActivity(localActivity, remoteActivity) {
       // Base record (name, goal, running/timer fields) = whichever was modified last.
       const base = (remoteActivity.lastModifiedMs || 0) > (localActivity.lastModifiedMs || 0)
@@ -6248,10 +6533,31 @@
         const nowMs = Date.now();
         const localElapsed = (localActivity.accumulatedBeforeSegmentMs || 0) + (nowMs - localActivity.segmentStartTimestamp);
         const remoteElapsed = (remoteActivity.accumulatedBeforeSegmentMs || 0) + (nowMs - remoteActivity.segmentStartTimestamp);
-        const further = remoteElapsed >= localElapsed ? remoteActivity : localActivity;
+        // v2.34.0: a device that ended the other copy's countdown by hand (Start over, or the ✕ on
+        // the running session) keeps its own session, so the time it threw away does not come back.
+        const further = hasEndedCountdownOf(remoteActivity, localActivity) ? remoteActivity
+          : hasEndedCountdownOf(localActivity, remoteActivity) ? localActivity
+          : (remoteElapsed >= localElapsed ? remoteActivity : localActivity);
         merged.isRunning = true;
         merged.segmentStartTimestamp = further.segmentStartTimestamp;
         merged.accumulatedBeforeSegmentMs = further.accumulatedBeforeSegmentMs || 0;
+      }
+
+      // v2.34.0: an older version of the app drops the countdown fields it does not know. When the
+      // newer copy came from such a version, keep the countdown if it is still the same run (same
+      // start), and the time left after Pause if it is still the same pause (same total).
+      if (!Object.prototype.hasOwnProperty.call(base, 'timedSessionEndsAtMs')) {
+        const otherActivity = base === remoteActivity ? localActivity : remoteActivity;
+        if (merged.isRunning && otherActivity.isRunning
+            && otherActivity.segmentStartTimestamp === merged.segmentStartTimestamp
+            && typeof otherActivity.timedSessionEndsAtMs === 'number') {
+          merged.timedSessionEndsAtMs = otherActivity.timedSessionEndsAtMs;
+        }
+        if (!merged.isRunning && !otherActivity.isRunning
+            && otherActivity.accumulatedBeforeSegmentMs === merged.accumulatedBeforeSegmentMs
+            && typeof otherActivity.timedSessionPausedRemainingMs === 'number') {
+          merged.timedSessionPausedRemainingMs = otherActivity.timedSessionPausedRemainingMs;
+        }
       }
 
       // Union tombstones from both sides; a lap deleted on either device stays deleted.
@@ -6390,6 +6696,7 @@
       appState.nextActivityId = candidate.nextActivityId;
       restoreStudySettings(candidate);
       restoreActivityOrderStamp(candidate);
+      rebuildActiveTimedSessionsFromActivities(); // v2.34.0: countdowns started or ended on another device
       renderAll();
       if (statsState.currentView === 'stats') renderStatsAll();
       return true;
@@ -6443,6 +6750,7 @@
         ? remoteStateObject.nextActivityId : maxId + 1;
       restoreStudySettings(remoteStateObject);
       restoreActivityOrderStamp(remoteStateObject);
+      rebuildActiveTimedSessionsFromActivities(); // v2.34.0: this account's running countdowns
     }
 
     // Reset to a clean first-run state (used when a brand-new account signs in on a device
@@ -6554,6 +6862,35 @@
       } catch (e) {
         cloudSync._setStatus('error');
         logSync('Sync now error: ' + ((e && e.message) || e), true);
+      }
+    }
+
+    // v2.34.0: hold cloud sends, read the cloud copy and merge it in, then send. Used when a
+    // countdown ended while this device was asleep: another device may have stopped or restarted
+    // that timer meanwhile, and this device's older copy must not be sent over it first. Same order
+    // as at sign-in: receive before send. If the read fails, sending resumes as before.
+    let cloudReadBeforeSendingInFlight = false;
+    async function readCloudCopyBeforeSending() {
+      if (!supabaseClient || !currentUser || !cloudSync.hydrated || cloudReadBeforeSendingInFlight) return;
+      const userAtStart = currentUser;
+      cloudReadBeforeSendingInFlight = true;
+      cloudSync.hydrated = false;
+      let mergedCloudChanges = false;
+      try {
+        const remoteState = await cloudSync.pull();
+        if (currentUser === userAtStart && remoteState && remoteState !== PULL_FAILED) {
+          mergedCloudChanges = mergeRemoteIntoLocal(remoteState);
+          logSync('read before sending: ' + (mergedCloudChanges ? 'merged changes from cloud' : 'no change'));
+        }
+      } catch (cloudReadError) {
+        logSync('read before sending failed: ' + ((cloudReadError && cloudReadError.message) || cloudReadError), true);
+      } finally {
+        cloudReadBeforeSendingInFlight = false;
+        if (currentUser === userAtStart) {
+          cloudSync.hydrated = true;
+          if (mergedCloudChanges) persistStateToStorage();
+          else if (cloudSync._pendingSerialized) cloudSync._scheduleImmediateFlush();
+        }
       }
     }
 
