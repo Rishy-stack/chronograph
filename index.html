@@ -2049,7 +2049,7 @@
   <script>
     // ============ Version ============
     // Bump on every change so the live build is identifiable (shown in Account sheet).
-    const APP_VERSION = '2.37.0';
+    const APP_VERSION = '2.38.0';
 
     // Timed sessions shorter than this are treated as accidental taps and not logged as their
     // own lap. Shared by Stop's auto-commit and the "New session" (bank-and-reset) button.
@@ -2057,6 +2057,12 @@
 
     // v2.32.0: a single run (since Start or New session) this long shows a "forgot to stop?" notice.
     const LONG_RUN_WARNING_THRESHOLD_MS = 8 * 60 * 60 * 1000;
+    // v2.38.0: Stop tapped while a session is shorter than this asks first (see handleStartStopPress).
+    const SHORT_STOP_QUESTION_MS = 60 * 1000;
+    // v2.38.0: after the app was away this long, it reads the cloud copy before sending anything
+    // (see catchUpWithCloudAfterAway); the check runs this often while the app is on screen.
+    const CLOUD_CATCH_UP_AFTER_AWAY_MS = 30 * 1000;
+    const CLOUD_CATCH_UP_CHECK_INTERVAL_MS = 5 * 1000;
 
     // Big-number display mode for timer (non-count) activities: the central number shows
     // today's total (default), the live running session, or the all-time total since reset.
@@ -4065,11 +4071,30 @@
     }
 
     // ============ Actions: stopwatch ============
-    function handleStartStopPress() {
+    function handleStartStopPress(skipShortStopQuestion) {
       const currentActivity = getCurrentActivity();
       if (!currentActivity) return;
       if (activityIsCount(currentActivity)) { logCountEntry(''); return; } // "+1" logs a visit
       if (currentActivity.isRunning) {
+        // v2.38.0: in a session's first minute, ask before stopping. A second tap, or a touch while
+        // putting the phone away, would otherwise stop a session that has only just started.
+        // Pause passes true: it is already a deliberate second tap. The button passes its click
+        // event, which is not true, so the button asks.
+        if (skipShortStopQuestion !== true) {
+          const lastSplitBeforeQuestionMs = currentActivity.laps.length > 0
+            ? currentActivity.laps[currentActivity.laps.length - 1].splitTimeMs
+            : 0;
+          const sessionSoFarMs = getCurrentTotalElapsedMs() - lastSplitBeforeQuestionMs;
+          if (sessionSoFarMs < SHORT_STOP_QUESTION_MS) {
+            const activityIdToStop = currentActivity.activityId;
+            openConfirmModal('Stop Session', `This session is only ${formatTimedSessionDone(sessionSoFarMs)} long. Stop it now?`, 'Stop', () => {
+              // Stop only if that same session is still running (it may have ended meanwhile).
+              const activityNow = getCurrentActivity();
+              if (activityNow && activityNow.activityId === activityIdToStop && activityNow.isRunning) handleStartStopPress(true);
+            });
+            return;
+          }
+        }
         const totalAtStopMs = getCurrentTotalElapsedMs();
         currentActivity.accumulatedBeforeSegmentMs = totalAtStopMs;
         currentActivity.segmentStartTimestamp = null;
@@ -4349,7 +4374,7 @@
       if (currentTargetEpochMs === null) return;
       const remainingMs = currentTargetEpochMs - Date.now();
       if (remainingMs > 0) currentActivity.timedSessionPausedRemainingMs = Math.round(remainingMs);
-      handleStartStopPress(); // Stop: saves the session so far and ends this countdown
+      handleStartStopPress(true); // Stop: saves the session so far and ends this countdown (v2.38.0: true = no short-stop question)
     }
 
     // Start over, keep time: the same as "New session" — saves the time so far and restarts the
@@ -6597,7 +6622,12 @@
 
     // Retry pending cloud writes the moment the network returns.
     if (typeof window !== 'undefined') {
-      window.addEventListener('online', () => { if (currentUser) cloudSync._flush(); });
+      window.addEventListener('online', () => {
+        if (!currentUser) return;
+        // v2.38.0: back online: read and merge the cloud copy first, then send (was: send at once,
+        // which could put this device's older copy over newer changes made elsewhere).
+        if (cloudSync.hydrated) readCloudCopyBeforeSending(); else cloudSync._flush();
+      });
     }
 
     // ---- Merge (multi-device conflict handling) ----
@@ -7221,6 +7251,24 @@
       persistStateToStorage();
       if (currentUser) cloudSync.flushNow();
     });
+    // v2.38.0: when this device comes back after a while (app hidden, phone locked, computer asleep),
+    // read and merge the cloud copy before sending anything. While away it missed changes made
+    // elsewhere, and its first save used to send its older copy over them. The check runs when the
+    // app comes back on screen and every few seconds while it is on screen, so a computer that slept
+    // with the app open, or a phone back from the lock screen (which does not always report it), is
+    // noticed by the time gap since the last check. Quick app switches stay under the limit.
+    let lastOnScreenCloudCheckAtMs = Date.now();
+    function catchUpWithCloudAfterAway() {
+      if (document.visibilityState !== 'visible') return; // hidden: check again once back on screen
+      const checkAtMs = Date.now();
+      const awayMs = checkAtMs - lastOnScreenCloudCheckAtMs;
+      lastOnScreenCloudCheckAtMs = checkAtMs;
+      if (awayMs >= CLOUD_CATCH_UP_AFTER_AWAY_MS) readCloudCopyBeforeSending();
+    }
+    document.addEventListener('visibilitychange', catchUpWithCloudAfterAway);
+    window.addEventListener('pageshow', catchUpWithCloudAfterAway);
+    window.addEventListener('focus', catchUpWithCloudAfterAway);
+    setInterval(catchUpWithCloudAfterAway, CLOUD_CATCH_UP_CHECK_INTERVAL_MS);
 
     // v2.21.0 — SAFETY NET, independent of requestAnimationFrame. rAF stops entirely while
     // a tab is hidden and (before the finally-guard above) could die on a throw, which left
