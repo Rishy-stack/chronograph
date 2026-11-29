@@ -28,6 +28,12 @@
       --color-accent-stop-text: #ff453a;
       --color-accent-edit: #ff9f0a;
       --color-accent-active-tab: #0a84ff;
+      /* v2.36.0: chanting progress colours (they change as progress grows); Zen has calmer ones. */
+      --chant-progress-early: #0a84ff;
+      --chant-progress-underway: #40c8e0;
+      --chant-progress-halfway: #30d158;
+      --chant-progress-closing: #ff9f0a;
+      --chant-progress-complete: #ffd60a;
       --content-gutter: 24px;
       --font-display: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', sans-serif;
       --font-ui: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Helvetica Neue', sans-serif;
@@ -54,6 +60,12 @@
       --color-accent-stop-text: #b5705f;
       --color-accent-edit: #bf9355;
       --color-accent-active-tab: #7f9070;
+      /* v2.36.0: calmer chanting progress colours in the same order (blue, teal, green, amber, gold). */
+      --chant-progress-early: #7d93a8;
+      --chant-progress-underway: #7a9e98;
+      --chant-progress-halfway: #5f8460;
+      --chant-progress-closing: #bf9355;
+      --chant-progress-complete: #b8902f;
       /* Soft raised buttons; press-in on active for a tactile feel. */
       --button-shadow: 0 2px 5px rgba(90, 78, 58, 0.18), 0 1px 0 rgba(255, 252, 245, 0.7) inset;
       --button-shadow-active: 0 1px 2px rgba(90, 78, 58, 0.22) inset;
@@ -726,6 +738,8 @@
       letter-spacing: -0.01em;
     }
     .lap-row-duration:active { background: rgba(255, 159, 10, 0.15); }
+    /* v2.36.0: an empty visit note reads as a quiet "+ Note", so it is not mistaken for a note. */
+    .lap-row-note-empty { color: var(--color-text-muted); }
 
     .lap-row-duration-live:active { background: rgba(255, 159, 10, 0.15); }
 
@@ -2023,7 +2037,7 @@
   <script>
     // ============ Version ============
     // Bump on every change so the live build is identifiable (shown in Account sheet).
-    const APP_VERSION = '2.35.0';
+    const APP_VERSION = '2.36.0';
 
     // Timed sessions shorter than this are treated as accidental taps and not logged as their
     // own lap. Shared by Stop's auto-commit and the "New session" (bank-and-reset) button.
@@ -2788,6 +2802,25 @@
       return { mainPart, centiPart: pad2(centiseconds) };
     }
 
+    // v2.36.0: a time of an hour or more reads "6:00:00": no leading zero and no hundredths (they
+    // flicker and add nothing over hours). Under an hour the stopwatch look stays: "25:00.00".
+    function formatDurationParts(totalMs) {
+      const formatted = formatElapsedTimeForDisplay(totalMs, true);
+      if (totalMs < 3600000) return formatted;
+      return { mainPart: formatted.mainPart.replace(/^0(?=\d:)/, ''), centiPart: null };
+    }
+    function formatDurationText(totalMs) {
+      const durationParts = formatDurationParts(totalMs);
+      return durationParts.centiPart === null ? durationParts.mainPart : `${durationParts.mainPart}.${durationParts.centiPart}`;
+    }
+    // v2.36.0: countdown times of an hour or more read "5:58:37" instead of "358:37".
+    function formatHoursMinutesSeconds(totalSeconds) {
+      const hoursPart = Math.floor(totalSeconds / 3600);
+      const minutesPart = Math.floor((totalSeconds % 3600) / 60);
+      const secondsPart = totalSeconds % 60;
+      return `${hoursPart}:${String(minutesPart).padStart(2, '0')}:${String(secondsPart).padStart(2, '0')}`;
+    }
+
     function autoFormatLapDurationInput(rawInputValue) {
       // Strip non-digits; cap at 8 (HH:MM:SS.cc max), but if <=6 don't surface hours
       const allDigits = rawInputValue.replace(/\D/g, '');
@@ -2962,8 +2995,11 @@
       lastTimerDisplayRenderDateKey = formatDateKey(new Date());
       const currentActivity = getCurrentActivity();
       if (currentActivity && activityIsCount(currentActivity)) {
-        const todayCount = getCountForDate(currentActivity, new Date()) || 0;
-        timerDisplayValue.innerHTML = `${todayCount}<span class="digits-centiseconds"> today</span>`;
+        // v2.36.0: the big number counts the goal's period ("3 this week" for a weekly goal), so it
+        // matches the goal line below it; a daily goal still reads "N today".
+        const periodCount = getCountForCurrentPeriod(currentActivity);
+        const periodLabel = COUNT_PERIOD_LABELS[currentActivity.goalPeriod] || 'this week';
+        timerDisplayValue.innerHTML = `${periodCount}<span class="digits-centiseconds"> ${periodLabel}</span>`;
         timerBigModeLabel.style.visibility = 'hidden';
         timerDisplayValue.classList.remove('is-tappable');
         timerDisplayValue.removeAttribute('role');
@@ -2985,8 +3021,10 @@
       } else {
         bigNumberMs = currentActivity ? ((getMinutesForDate(currentActivity, new Date()) || 0) * 60000) : 0;
       }
-      const formatted = formatElapsedTimeForDisplay(bigNumberMs, true);
-      timerDisplayValue.innerHTML = `${formatted.mainPart}<span class="digits-centiseconds">.${formatted.centiPart}</span>`;
+      const formatted = formatDurationParts(bigNumberMs); // v2.36.0: "6:00:00" from an hour on
+      timerDisplayValue.innerHTML = formatted.centiPart === null
+        ? formatted.mainPart
+        : `${formatted.mainPart}<span class="digits-centiseconds">.${formatted.centiPart}</span>`;
       const activeModeLabel = TIMER_BIG_MODE_LABELS[timerBigMode] || TIMER_BIG_MODE_LABELS.today;
       // N1: these run per animation frame while running — only touch the DOM when a
       // value actually changed, to avoid needless attribute mutation churn.
@@ -3017,6 +3055,7 @@
 
     function formatCountdownRemaining(remainingMs) {
       const totalSeconds = Math.max(0, Math.ceil(remainingMs / 1000));
+      if (totalSeconds >= 3600) return formatHoursMinutesSeconds(totalSeconds); // v2.36.0
       const minutesPart = Math.floor(totalSeconds / 60);
       const secondsPart = totalSeconds % 60;
       return `${minutesPart}:${String(secondsPart).padStart(2, '0')}`;
@@ -3110,6 +3149,7 @@
     // discard the time so far), Turn timer off. Stop keeps its meaning: "I'm done".
     function formatTimedSessionDone(doneMs) {
       const totalSeconds = Math.max(0, Math.floor(doneMs / 1000));
+      if (totalSeconds >= 3600) return formatHoursMinutesSeconds(totalSeconds); // v2.36.0
       return `${Math.floor(totalSeconds / 60)}:${String(totalSeconds % 60).padStart(2, '0')}`;
     }
     function formatTimerChoicesHeading(totalMinutes) {
@@ -3329,12 +3369,10 @@
     function renderSessionStartedLabel() {
       const currentActivity = getCurrentActivity();
       if (currentActivity && activityIsCount(currentActivity)) {
-        const periodCount = getCountForCurrentPeriod(currentActivity);
-        const goalCount = currentActivity.dailyGoalMinutes || 0;
-        const periodLabel = COUNT_PERIOD_LABELS[currentActivity.goalPeriod] || 'this week';
-        sessionStartedLabel.textContent = goalCount > 0
-          ? `${periodCount} of ${goalCount} ${periodLabel}`
-          : `${periodCount} ${periodLabel}`;
+        // v2.36.0: left empty. The big number now shows this count ("3 this week") and the goal
+        // line below shows it against the goal ("3 of 5 this week", how many to go), so this
+        // line only repeated them.
+        sessionStartedLabel.textContent = '';
         return;
       }
       if (!currentActivity) {
@@ -3456,7 +3494,7 @@
         const lapRowElement = document.createElement('div');
         lapRowElement.className = 'lap-row';
 
-        const durationFormatted = formatElapsedTimeForDisplay(lapDurationMs, true);
+        const durationFormatted = formatDurationText(lapDurationMs); // v2.36.0: "6:00:00" from an hour on
         // v2.32.0: short form for a visit, e.g. "Today · 5:00 PM".
         const timestampDisplayText = lapEntry.recordedAtWallClockMs !== null
           ? `${formatShortDayLabel(lapEntry.recordedAtWallClockMs)} · ${formatShortClockTime(lapEntry.recordedAtWallClockMs)}`
@@ -3470,7 +3508,7 @@
             <div class="lap-row-main">
               <div class="lap-row-number">Visit ${lapNumber}</div>
               <div class="lap-row-duration" data-lap-id="${lapEntry.lapId}" role="button" aria-label="Edit visit ${lapNumber}">
-                ${noteDisplayText || 'Add note'}
+                ${noteDisplayText || '<span class="lap-row-note-empty">+ Note</span>'}
               </div>
               <div class="lap-row-actions">
                 <button class="lap-row-delete-button" data-lap-id="${lapEntry.lapId}" aria-label="Delete visit ${lapNumber}">×</button>
@@ -3501,7 +3539,7 @@
           <div class="lap-row-main">
             <div class="lap-row-number">Session ${lapNumber}</div>
             <div class="lap-row-duration" data-lap-id="${lapEntry.lapId}" role="button" aria-label="Edit session ${lapNumber}">
-              ${durationFormatted.mainPart}.${durationFormatted.centiPart}
+              ${durationFormatted}
             </div>
             <div class="lap-row-actions">
               <button class="lap-row-merge-button" data-lap-id="${lapEntry.lapId}" ${lapIndex === 0 ? 'disabled' : ''} aria-label="Merge session ${lapNumber} into previous session">
@@ -3526,8 +3564,7 @@
       const lastCommittedSplitMs = currentActivity.laps[currentActivity.laps.length - 1].splitTimeMs;
       const liveLapDurationMs = getCurrentTotalElapsedMs() - lastCommittedSplitMs;
       if (liveLapDurationMs <= 0) return;
-      const formatted = formatElapsedTimeForDisplay(liveLapDurationMs, true);
-      liveLapDuration.textContent = `${formatted.mainPart}.${formatted.centiPart}`;
+      liveLapDuration.textContent = formatDurationText(liveLapDurationMs); // v2.36.0: "6:00:00" from an hour on
     }
 
     // v2.32.0: show the "forgot to stop?" notice once the current run (since Start or New session)
@@ -3661,11 +3698,12 @@
 
     // Fill color climbs with progress so momentum is felt at a glance.
     function chantProgressColor(fraction) {
-      if (fraction >= 1) return '#ffd60a';        // gold — complete
-      if (fraction >= 0.75) return '#ff9f0a';     // amber — closing in
-      if (fraction >= 0.5) return '#30d158';      // green — past halfway
-      if (fraction >= 0.25) return '#40c8e0';     // teal — underway
-      return '#0a84ff';                            // blue — early
+      // v2.36.0: colours come from the theme (same values in Dark; calmer in Zen).
+      if (fraction >= 1) return 'var(--chant-progress-complete)';  // gold — complete
+      if (fraction >= 0.75) return 'var(--chant-progress-closing)'; // amber — closing in
+      if (fraction >= 0.5) return 'var(--chant-progress-halfway)';  // green — past halfway
+      if (fraction >= 0.25) return 'var(--chant-progress-underway)'; // teal — underway
+      return 'var(--chant-progress-early)';                          // blue — early
     }
 
     // Always group thousands with commas regardless of device locale (avoids the Indian
