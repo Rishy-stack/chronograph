@@ -2023,7 +2023,7 @@
   <script>
     // ============ Version ============
     // Bump on every change so the live build is identifiable (shown in Account sheet).
-    const APP_VERSION = '2.34.0';
+    const APP_VERSION = '2.35.0';
 
     // Timed sessions shorter than this are treated as accidental taps and not logged as their
     // own lap. Shared by Stop's auto-commit and the "New session" (bank-and-reset) button.
@@ -2154,6 +2154,24 @@
       } else {
         clearTimedSessionFor(activityObject.activityId);
       }
+    }
+    // v2.35.0: when the running session is made longer or shorter by hand, its start moves by the
+    // same amount, so its countdown end moves with it (Start at 9:15, session changed to begin at
+    // 8:20: a 6-hour timer then ends at 2:20 PM, not 3:15 PM). If the session is already as long
+    // as its timer, the countdown just ends: the session keeps running and no time is cut. The
+    // old end is recorded as ended by hand, and the change is stamped so other devices follow it.
+    function moveTimedSessionEndWithRunningSession(activityObject, deltaMs) {
+      if (!activityObject || !activityObject.isRunning || deltaMs === 0) return;
+      const currentTargetEpochMs = getTimedSessionTarget(activityObject.activityId);
+      if (currentTargetEpochMs === null) return;
+      markAutoStopSessionAsDeleted(activityObject);
+      const movedTargetEpochMs = currentTargetEpochMs - deltaMs;
+      if (movedTargetEpochMs > Date.now()) {
+        armTimedSession(activityObject.activityId, movedTargetEpochMs);
+      } else {
+        clearTimedSessionFor(activityObject.activityId);
+      }
+      stampActivityModified(activityObject);
     }
     // v2.34.0: rebuild this device's countdown list from the activities (after another device's
     // changes are merged in, or another account's data is loaded).
@@ -2727,6 +2745,8 @@
 
     // Shift an activity's total elapsed by deltaMs (positive = add time, negative = remove),
     // correctly whether it's running or paused. Used by lap edit, delete, and merge.
+    // v2.35.0: now used only for the running session's own time (editing it, the x on its row,
+    // Start over discard); changes to saved sessions use adjustSavedTotalByMs.
     function adjustTotalByMs(activityObject, deltaMs) {
       if (!activityObject) return;
       if (activityObject.isRunning) {
@@ -2734,6 +2754,15 @@
       } else {
         activityObject.accumulatedBeforeSegmentMs += deltaMs;
       }
+    }
+
+    // v2.35.0: a change to a SAVED session (edit or delete) changes the saved total only, also
+    // while the timer runs. adjustTotalByMs moved the running session's start instead: its start
+    // time then showed wrong, and after the next sync or reload a lengthened session was counted
+    // twice.
+    function adjustSavedTotalByMs(activityObject, deltaMs) {
+      if (!activityObject) return;
+      activityObject.accumulatedBeforeSegmentMs += deltaMs;
     }
 
     function getLapDurationMs(lapIndex) {
@@ -4355,7 +4384,7 @@
             currentActivity.laps[shiftIndex].splitTimeMs -= deletedDurationMs;
           }
           // Total shrinks by the deleted duration
-          adjustTotalByMs(currentActivity, -deletedDurationMs);
+          adjustSavedTotalByMs(currentActivity, -deletedDurationMs); // v2.35.0: was adjustTotalByMs
           // Tombstone so a stale copy on another device can't resurrect this lap.
           if (!Array.isArray(currentActivity.deletedLapIds)) currentActivity.deletedLapIds = [];
           currentActivity.deletedLapIds.push(lapId);
@@ -4745,6 +4774,7 @@
           const oldLiveDurationMs = getCurrentTotalElapsedMs() - lastCommittedSplitMs;
           const deltaMs = parsedMs - oldLiveDurationMs;
           adjustTotalByMs(currentActivity, deltaMs);
+          moveTimedSessionEndWithRunningSession(currentActivity, deltaMs); // v2.35.0
           persistStateToStorage();
           hideEditModal();
           renderAll();
@@ -4771,7 +4801,7 @@
         // v2.29.0: the edited lap's own length changed — update durationMs (the source of truth)
         // so the heal doesn't recompute splits from a stale value and silently revert the edit.
         currentActivity.laps[lapIndex].durationMs = parsedMs;
-        adjustTotalByMs(currentActivity, deltaMs);
+        adjustSavedTotalByMs(currentActivity, deltaMs); // v2.35.0: was adjustTotalByMs
         // Item 3: apply any change to the recorded date/time of this lap
         if (editModalDateTimeRow.style.display !== 'none') {
           const newRecordedMs = readDateTimeInputs(currentActivity.laps[lapIndex].recordedAtWallClockMs);
