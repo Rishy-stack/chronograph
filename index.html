@@ -530,6 +530,18 @@
       text-overflow: ellipsis;
     }
     .prayer-card-text.is-empty { color: var(--color-text-dim); }
+    /* v2.37.0: with nothing written, the row shrinks to a small link. It took a full row on every
+       activity, also where it is never used. Tapping it still opens the same sheet. */
+    .prayer-card.is-compact {
+      background: none;
+      border-color: transparent;
+      padding: 2px 14px;
+      margin-top: 0;
+      margin-bottom: 6px;
+      justify-content: center;
+    }
+    .prayer-card.is-compact .prayer-card-header { display: none; }
+    .prayer-card.is-compact .prayer-card-text { flex: none; font-size: 12.5px; color: var(--color-text-muted); }
     .prayer-list { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; max-height: 46vh; overflow-y: auto; }
     .prayer-row {
       background: var(--color-surface-raised);
@@ -2037,7 +2049,7 @@
   <script>
     // ============ Version ============
     // Bump on every change so the live build is identifiable (shown in Account sheet).
-    const APP_VERSION = '2.36.0';
+    const APP_VERSION = '2.37.0';
 
     // Timed sessions shorter than this are treated as accidental taps and not logged as their
     // own lap. Shared by Stop's auto-commit and the "New session" (bank-and-reset) button.
@@ -2247,6 +2259,12 @@
     let prayersState = { prayers: [] };
     let prayersCloudColumnAvailable = true; // flips false if the column doesn't exist yet
     let prayerSheetFulfilledOpen = false;
+    // v2.37.0: the storage key prayersState was loaded from. Saves go back to that same key, so
+    // goals loaded for one account (or signed out) are never written over another set.
+    let prayersStorageKeyInUse = null;
+    // v2.37.0: remembers that key across app starts, so the right goals show at once on start,
+    // before sign-in is known.
+    const PRAYERS_KEY_IN_USE_STORAGE_KEY = 'chronograph:prayersKeyInUse:v1';
 
     function prayersLocalKey() {
       return PRAYERS_LOCAL_KEY_PREFIX + (currentUser && currentUser.id ? currentUser.id : 'local');
@@ -2286,14 +2304,33 @@
         const rawStored = localStorage.getItem(prayersLocalKey());
         prayersState = sanitizePrayersBlob(rawStored ? JSON.parse(rawStored) : null);
       } catch (storageError) { prayersState = { prayers: [] }; }
+      // v2.37.0: remember where these came from (saves go back there; the next start shows them at once).
+      prayersStorageKeyInUse = prayersLocalKey();
+      try { localStorage.setItem(PRAYERS_KEY_IN_USE_STORAGE_KEY, prayersStorageKeyInUse); } catch (storageError) { /* storage unavailable */ }
+    }
+    // v2.37.0: at app start, sign-in is not known yet (it is checked a moment later, sometimes over
+    // the network). The old start-up load failed here and showed no goals until then; a goal saved
+    // in that gap went to the wrong place. Now: load the set used last time on this device, or, the
+    // first time, the set of the account this device's data belongs to (else the signed-out set).
+    function loadPrayersAtStartup() {
+      let lastUsedKey = null;
+      try { lastUsedKey = localStorage.getItem(PRAYERS_KEY_IN_USE_STORAGE_KEY); } catch (storageError) { /* storage unavailable */ }
+      const startupKey = (typeof lastUsedKey === 'string' && lastUsedKey.startsWith(PRAYERS_LOCAL_KEY_PREFIX))
+        ? lastUsedKey
+        : PRAYERS_LOCAL_KEY_PREFIX + (appState.ownerUserId || 'local');
+      try {
+        const rawStored = localStorage.getItem(startupKey);
+        prayersState = sanitizePrayersBlob(rawStored ? JSON.parse(rawStored) : null);
+      } catch (storageError) { prayersState = { prayers: [] }; }
+      prayersStorageKeyInUse = startupKey;
     }
     function persistPrayers() {
-      try { localStorage.setItem(prayersLocalKey(), JSON.stringify(prayersState)); } catch (storageError) { /* full/unavailable */ }
+      try { localStorage.setItem(prayersStorageKeyInUse || prayersLocalKey(), JSON.stringify(prayersState)); } catch (storageError) { /* full/unavailable */ } // v2.37.0: same key they were loaded from
       if (currentUser) cloudSync.queueWrite(JSON.stringify(appState)); // prayers ride the same upsert
     }
     function applyRemotePrayers(remoteBlob) {
       prayersState = mergePrayersBlobs(prayersState, remoteBlob);
-      try { localStorage.setItem(prayersLocalKey(), JSON.stringify(prayersState)); } catch (storageError) { /* noop */ }
+      try { localStorage.setItem(prayersStorageKeyInUse || prayersLocalKey(), JSON.stringify(prayersState)); } catch (storageError) { /* noop */ } // v2.37.0: same key they were loaded from
       renderPrayerCard();
       if (document.getElementById('prayerSheetBackdrop').classList.contains('is-visible')) renderPrayerSheet();
     }
@@ -3192,6 +3229,7 @@
       prayerCard.style.display = '';
       const nounUpper = prayerNoun(currentActivity).toUpperCase();
       const activeList = activePrayersFor(currentActivity.activityId);
+      prayerCard.classList.toggle('is-compact', activeList.length === 0); // v2.37.0: small link while empty
       prayerCardLabel.textContent = activeList.length > 1 ? nounUpper + 'S' : nounUpper;
       prayerCardCount.textContent = activeList.length > 1 ? String(activeList.length) : '';
       if (activeList.length === 0) {
@@ -6353,7 +6391,7 @@
       });
     });
     document.getElementById('timerChoicesCloseButton').addEventListener('click', () => hideStatsSheet('timerChoicesSheetBackdrop'));
-    loadPrayersForCurrentUser();
+    loadPrayersAtStartup(); // v2.37.0: was loadPrayersForCurrentUser(), which failed here (sign-in not set up yet)
     renderPrayerCard();
     // v2.14.0: one-time migration — if a pre-v2.14 global timer selection exists, apply it
     // to the currently-selected activity (if it has none yet), then drop the old key so it
@@ -6844,6 +6882,7 @@
       currentUser = user;
       cloudSync.hydrated = false; // S1: block pushes until this activation has received + reconciled
       loadPrayersForCurrentUser(); // per-user prayer cache; cloud merge follows via pull()
+      renderPrayerCard(); // v2.37.0: show this account's saved goals now, not only after the cloud read
       const remoteState = await cloudSync.pull();
       // S2: if the read genuinely FAILED (network/timeout, not just an empty cloud), do NOT
       // reconcile or push — the local (possibly fresh/empty) state must never overwrite cloud
@@ -6888,6 +6927,7 @@
       realtimeChannel = null;
       currentUser = null;
       loadPrayersForCurrentUser(); // back to the device-local prayer cache
+      renderPrayerCard(); // v2.37.0: the row showed the signed-in account's goals until the next redraw
       // Cancel any queued/pending cloud writes so nothing keeps trying after sign-out.
       if (cloudSync._writeTimer) { clearTimeout(cloudSync._writeTimer); cloudSync._writeTimer = null; }
       if (cloudSync._retryTimer) { clearTimeout(cloudSync._retryTimer); cloudSync._retryTimer = null; }
@@ -7208,6 +7248,7 @@
     (async () => {
       loadSavedTheme();
       await loadPersistedStateFromStorage();
+      loadPrayersAtStartup(); // v2.37.0: again, now that the saved data (and the account it belongs to) is loaded
       // v2.26.0: resume armed countdowns AFTER local state is loaded. This previously ran
       // during initial parse, before loadPersistedStateFromStorage populated appState — so on
       // every reopen it searched an empty activity list, matched nothing, and dropped every
