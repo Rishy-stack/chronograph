@@ -2049,7 +2049,7 @@
   <script>
     // ============ Version ============
     // Bump on every change so the live build is identifiable (shown in Account sheet).
-    const APP_VERSION = '2.38.0';
+    const APP_VERSION = '2.39.0';
 
     // Timed sessions shorter than this are treated as accidental taps and not logged as their
     // own lap. Shared by Stop's auto-commit and the "New session" (bank-and-reset) button.
@@ -6626,7 +6626,8 @@
         if (!currentUser) return;
         // v2.38.0: back online: read and merge the cloud copy first, then send (was: send at once,
         // which could put this device's older copy over newer changes made elsewhere).
-        if (cloudSync.hydrated) readCloudCopyBeforeSending(); else cloudSync._flush();
+        // v2.39.0: also when a failed read is waiting to try again: it then tries at once.
+        if (cloudSync.hydrated || wakeCloudReadRetry) readCloudCopyBeforeSending(); else cloudSync._flush();
       });
     }
 
@@ -7006,16 +7007,37 @@
     // v2.34.0: hold cloud sends, read the cloud copy and merge it in, then send. Used when a
     // countdown ended while this device was asleep: another device may have stopped or restarted
     // that timer meanwhile, and this device's older copy must not be sent over it first. Same order
-    // as at sign-in: receive before send. If the read fails, sending resumes as before.
+    // as at sign-in: receive before send. If the read fails, it is tried again (v2.39.0, below).
     let cloudReadBeforeSendingInFlight = false;
+    // v2.39.0: a failed read (for example no network yet after waking) no longer lets sending resume,
+    // because this device's older copy must never go over cloud data it could not read (the same
+    // rule as sign-in, S2). Sending waits and the read is tried again every few seconds; coming back
+    // online or back on screen tries again at once (readCloudCopyBeforeSending wakes the wait).
+    let wakeCloudReadRetry = null;
     async function readCloudCopyBeforeSending() {
+      if (wakeCloudReadRetry) { wakeCloudReadRetry(); return; } // v2.39.0: a retry is waiting: try now
       if (!supabaseClient || !currentUser || !cloudSync.hydrated || cloudReadBeforeSendingInFlight) return;
       const userAtStart = currentUser;
       cloudReadBeforeSendingInFlight = true;
       cloudSync.hydrated = false;
       let mergedCloudChanges = false;
       try {
-        const remoteState = await cloudSync.pull();
+        let remoteState = await cloudSync.pull();
+        let cloudReadFailedBefore = false; // v2.39.0
+        while (remoteState === PULL_FAILED && currentUser === userAtStart) { // v2.39.0: read again until it works
+          cloudReadFailedBefore = true;
+          cloudSync._setStatus(navigator && navigator.onLine === false ? 'offline' : 'error');
+          logSync('read before sending failed - sending waits, reading again in ' + (SYNC_RETRY_MS / 1000) + 's', true);
+          await new Promise(resolveWait => {
+            const cloudReadRetryTimer = setTimeout(resolveWait, SYNC_RETRY_MS);
+            wakeCloudReadRetry = () => { clearTimeout(cloudReadRetryTimer); resolveWait(); };
+          });
+          wakeCloudReadRetry = null;
+          if (currentUser !== userAtStart) break;
+          remoteState = await cloudSync.pull();
+        }
+        // v2.39.0: the read works again: clear the 'offline'/'error' shown while it was failing.
+        if (cloudReadFailedBefore && remoteState !== PULL_FAILED && currentUser === userAtStart) cloudSync._setStatus('synced');
         if (currentUser === userAtStart && remoteState && remoteState !== PULL_FAILED) {
           mergedCloudChanges = mergeRemoteIntoLocal(remoteState);
           logSync('read before sending: ' + (mergedCloudChanges ? 'merged changes from cloud' : 'no change'));
@@ -7023,6 +7045,7 @@
       } catch (cloudReadError) {
         logSync('read before sending failed: ' + ((cloudReadError && cloudReadError.message) || cloudReadError), true);
       } finally {
+        wakeCloudReadRetry = null; // v2.39.0
         cloudReadBeforeSendingInFlight = false;
         if (currentUser === userAtStart) {
           cloudSync.hydrated = true;
