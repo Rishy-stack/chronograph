@@ -1552,6 +1552,22 @@
       font-family: var(--font-ui); font-size: 11px; color: var(--color-text-dim);
       letter-spacing: 0.04em;
     }
+    /* v2.40.0: Backup row in the account sheet. Same look as the theme buttons, but a separate
+       class: every .theme-option button changes the theme when tapped. */
+    .backup-option {
+      background: transparent; border: none; color: var(--color-text-primary);
+      font-family: var(--font-ui); font-size: 13px; font-weight: 500;
+      padding: 7px 16px; border-radius: 8px; cursor: pointer; touch-action: manipulation;
+      transition: background 150ms ease;
+    }
+    .backup-option:active { background: var(--color-background); }
+    .backup-status-line {
+      text-align: right; margin: 8px 0 0;
+      font-family: var(--font-ui); font-size: 12px; color: var(--color-text-muted);
+    }
+    /* The file picker input stays in the page but out of sight: some phone browsers do not open
+       the picker for an input that is display:none. */
+    .backup-file-input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
     .diag-toggle {
       display: block; margin: 4px auto 0; background: none; border: none; cursor: pointer;
       font-family: var(--font-ui); font-size: 12px; color: var(--color-accent-edit); padding: 6px;
@@ -1911,6 +1927,15 @@
           <button class="theme-option" id="themeOptionZen" data-theme-name="zen">Zen</button>
         </div>
       </div>
+      <div class="theme-toggle-section">
+        <span class="theme-toggle-label">Backup</span>
+        <div class="theme-toggle-options">
+          <button class="backup-option" id="backupDownloadButton">Download</button>
+          <button class="backup-option" id="backupRestoreButton">Restore</button>
+        </div>
+      </div>
+      <p class="backup-status-line" id="backupStatusLine" style="display:none"></p>
+      <input type="file" class="backup-file-input" id="backupRestoreFileInput" accept=".json,application/json,text/plain" tabindex="-1" aria-hidden="true">
       <p class="app-version-line" id="appVersionLine"></p>
     </div>
   </div>
@@ -2049,7 +2074,7 @@
   <script>
     // ============ Version ============
     // Bump on every change so the live build is identifiable (shown in Account sheet).
-    const APP_VERSION = '2.39.0';
+    const APP_VERSION = '2.40.0';
 
     // Timed sessions shorter than this are treated as accidental taps and not logged as their
     // own lap. Shared by Stop's auto-commit and the "New session" (bank-and-reset) button.
@@ -7184,6 +7209,206 @@
         done();
       }
     });
+    // ---- v2.40.0: Backup and Restore ----
+    // Download saves everything this device holds (activities with their sessions and settings,
+    // and the prayers and goals) as one file, so the data also exists outside the app and the
+    // cloud. Restore reads such a file and adds back what is missing here, with the same merge as
+    // cloud sync: nothing here is deleted, anything deleted here on purpose stays deleted, and
+    // settings follow the copy changed last. Three exceptions keep a restore from doing harm:
+    //  - an activity running here keeps running as it is (its settings and session stay);
+    //  - an activity that is still the untouched starting one here (for example "Activity 01" on
+    //    a new phone) takes its name and settings from the backup;
+    //  - a session that was running when the backup was made is not added: it may have been saved
+    //    later on another device, and adding it here could count that time twice.
+    const BACKUP_FILE_FORMAT_VERSION = 1;
+    const backupStatusLine = document.getElementById('backupStatusLine');
+    const backupRestoreFileInput = document.getElementById('backupRestoreFileInput');
+
+    function showBackupStatus(messageText) {
+      backupStatusLine.textContent = messageText;
+      backupStatusLine.style.display = messageText ? '' : 'none';
+    }
+
+    function buildBackupFileContents(createdAtMs) {
+      const stateCopy = JSON.parse(JSON.stringify(appState));
+      delete stateCopy.ownerUserId; // the account link is not needed to restore
+      return JSON.stringify({
+        app: 'chronograph',
+        backupFormat: BACKUP_FILE_FORMAT_VERSION,
+        appVersion: APP_VERSION,
+        createdAtMs: createdAtMs,
+        state: stateCopy,
+        prayers: sanitizePrayersBlob(prayersState),
+      });
+    }
+
+    function buildBackupFileName(createdAtMs) {
+      const createdDate = new Date(createdAtMs);
+      const twoDigits = numberValue => String(numberValue).padStart(2, '0');
+      return `chronograph-backup-${createdDate.getFullYear()}-${twoDigits(createdDate.getMonth() + 1)}-${twoDigits(createdDate.getDate())}.json`;
+    }
+
+    async function handleBackupDownloadPress() {
+      const createdAtMs = Date.now();
+      const backupFileContents = buildBackupFileContents(createdAtMs);
+      const backupFileName = buildBackupFileName(createdAtMs);
+      // On an iPhone home-screen app a plain download may do nothing, so the share sheet is used
+      // there (it offers "Save to Files"). Everywhere else the file downloads directly.
+      if (navigator.standalone === true && typeof navigator.share === 'function'
+          && typeof navigator.canShare === 'function' && typeof File === 'function') {
+        const backupFile = new File([backupFileContents], backupFileName, { type: 'application/json' });
+        if (navigator.canShare({ files: [backupFile] })) {
+          try {
+            await navigator.share({ files: [backupFile] });
+            showBackupStatus('Backup file ready: ' + backupFileName);
+            return;
+          } catch (shareError) {
+            if (shareError && shareError.name === 'AbortError') { showBackupStatus('Backup not saved.'); return; }
+            // Any other share problem: fall back to a normal download below.
+          }
+        }
+      }
+      const backupDownloadUrl = URL.createObjectURL(new Blob([backupFileContents], { type: 'application/json' }));
+      const backupDownloadLink = document.createElement('a');
+      backupDownloadLink.href = backupDownloadUrl;
+      backupDownloadLink.download = backupFileName;
+      document.body.appendChild(backupDownloadLink);
+      backupDownloadLink.click();
+      backupDownloadLink.remove();
+      setTimeout(() => URL.revokeObjectURL(backupDownloadUrl), 60000);
+      showBackupStatus('Backup downloaded: ' + backupFileName);
+    }
+
+    function isChronographBackup(parsedFile) {
+      return Boolean(parsedFile && parsedFile.app === 'chronograph' && parsedFile.state
+        && Array.isArray(parsedFile.state.activities));
+    }
+
+    // Counts used in the Restore question and in the result line.
+    function countBackupItems(stateObject, prayersBlob) {
+      const deletedActivityIdSet = new Set(Array.isArray(stateObject.deletedActivityIds) ? stateObject.deletedActivityIds : []);
+      const liveActivities = stateObject.activities
+        .filter(activityEntry => activityEntry && typeof activityEntry.activityId === 'number' && !deletedActivityIdSet.has(activityEntry.activityId))
+        .map(sanitizeActivity);
+      let sessionCount = 0, visitCount = 0;
+      liveActivities.forEach(activityEntry => {
+        if (activityIsCount(activityEntry)) visitCount += activityEntry.laps.length;
+        else sessionCount += activityEntry.laps.length;
+      });
+      const goalCount = sanitizePrayersBlob(prayersBlob).prayers.filter(prayerEntry => prayerEntry.status !== 'deleted').length;
+      return { activityCount: liveActivities.length, sessionCount: sessionCount, visitCount: visitCount, goalCount: goalCount };
+    }
+
+    function describeBackupItemCounts(itemCounts) {
+      const describedParts = [
+        [itemCounts.activityCount, 'activity', 'activities'],
+        [itemCounts.sessionCount, 'session', 'sessions'],
+        [itemCounts.visitCount, 'visit', 'visits'],
+        [itemCounts.goalCount, 'prayer or goal', 'prayers and goals'],
+      ].filter(([countValue]) => countValue > 0)
+        .map(([countValue, singularNoun, pluralNoun]) => `${countValue} ${countValue === 1 ? singularNoun : pluralNoun}`);
+      return describedParts.length ? describedParts.join(', ') : 'nothing';
+    }
+
+    // The starting activity of a new install, never used or changed: it is safe for it to take
+    // the backup's name and settings (see above).
+    function isUntouchedStartingActivity(activityObject) {
+      return /^Activity \d+$/.test(activityObject.activityName)
+        && !activityObject.isRunning
+        && activityObject.laps.length === 0
+        && (activityObject.accumulatedBeforeSegmentMs || 0) === 0
+        && activityObject.deletedLapIds.length === 0
+        && activityObject.dailyGoalMinutes === 60
+        && activityObject.timedSessionMinutes === null
+        && activityObject.timedSessionPausedRemainingMs === null
+        && activityObject.chantTargetTotal === 0
+        && activityObject.colorTag === null;
+    }
+
+    function prepareBackupStateForRestore(backupStateObject) {
+      const localActivitiesById = new Map(appState.activities.map(activityEntry => [activityEntry.activityId, activityEntry]));
+      const preparedActivities = backupStateObject.activities
+        .filter(rawActivity => rawActivity && typeof rawActivity.activityId === 'number')
+        .map(rawActivity => {
+          const backupActivity = sanitizeActivity(rawActivity);
+          if (backupActivity.isRunning) { // not restored (see above)
+            backupActivity.isRunning = false;
+            backupActivity.segmentStartTimestamp = null;
+            backupActivity.timedSessionEndsAtMs = null;
+          }
+          const localActivity = localActivitiesById.get(backupActivity.activityId);
+          if (localActivity && localActivity.isRunning) {
+            backupActivity.lastModifiedMs = 0; // the copy here keeps its settings and running session
+          } else if (localActivity && isUntouchedStartingActivity(localActivity)) {
+            backupActivity.lastModifiedMs = Math.max(backupActivity.lastModifiedMs || 0, (localActivity.lastModifiedMs || 0) + 1);
+          }
+          return backupActivity;
+        });
+      return Object.assign({}, backupStateObject, { activities: preparedActivities });
+    }
+
+    // Adds back what is missing here (rules above); returns whether anything changed and what was added.
+    function applyBackupFile(parsedBackup) {
+      const countsBefore = countBackupItems(appState, prayersState);
+      // The merge also recounts each activity's nextLapId (an internal counter) and may rewrite old
+      // sessions with their fields in another order, as the first cloud sync does. Neither is
+      // something the backup added, so the result compares the content only.
+      const serializeStateForRestoreCompare = () => JSON.stringify(appState, (fieldName, fieldValue) => {
+        if (fieldName === 'nextLapId') return undefined;
+        if (fieldValue && typeof fieldValue === 'object' && !Array.isArray(fieldValue)) {
+          return Object.keys(fieldValue).sort().reduce((sortedObject, sortedKey) => { sortedObject[sortedKey] = fieldValue[sortedKey]; return sortedObject; }, {});
+        }
+        return fieldValue;
+      });
+      const stateBeforeSerialized = serializeStateForRestoreCompare();
+      const stateMerged = mergeRemoteIntoLocal(prepareBackupStateForRestore(parsedBackup.state));
+      if (stateMerged) persistStateToStorage();
+      const stateChanged = serializeStateForRestoreCompare() !== stateBeforeSerialized;
+      const prayersBeforeSerialized = JSON.stringify(prayersState);
+      prayersState = mergePrayersBlobs(prayersState, parsedBackup.prayers);
+      const prayersChanged = JSON.stringify(prayersState) !== prayersBeforeSerialized;
+      if (prayersChanged) { persistPrayers(); renderPrayerCard(); }
+      const countsAfter = countBackupItems(appState, prayersState);
+      const addedCounts = {
+        activityCount: Math.max(0, countsAfter.activityCount - countsBefore.activityCount),
+        sessionCount: Math.max(0, countsAfter.sessionCount - countsBefore.sessionCount),
+        visitCount: Math.max(0, countsAfter.visitCount - countsBefore.visitCount),
+        goalCount: Math.max(0, countsAfter.goalCount - countsBefore.goalCount),
+      };
+      return { changed: stateChanged || prayersChanged, addedCounts: addedCounts };
+    }
+
+    async function handleBackupRestoreFileChosen() {
+      const chosenFile = backupRestoreFileInput.files && backupRestoreFileInput.files[0];
+      if (!chosenFile) return;
+      let parsedBackup = null;
+      try { parsedBackup = JSON.parse(await chosenFile.text()); } catch (backupReadError) { parsedBackup = null; }
+      backupRestoreFileInput.value = ''; // the same file can be chosen again later
+      if (!isChronographBackup(parsedBackup)) {
+        showBackupStatus('This file is not a Chronograph backup. Nothing was changed.');
+        return;
+      }
+      const backupDateText = typeof parsedBackup.createdAtMs === 'number'
+        ? new Date(parsedBackup.createdAtMs).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+        : 'unknown date';
+      const backupContentsText = describeBackupItemCounts(countBackupItems(parsedBackup.state, parsedBackup.prayers));
+      openConfirmModal('Restore Backup',
+        `Backup of ${backupDateText}: ${backupContentsText}. Anything missing here is added back. Nothing here is deleted.`,
+        'Restore', () => {
+          const restoreResult = applyBackupFile(parsedBackup);
+          if (!restoreResult.changed) {
+            showBackupStatus('Nothing to add: everything in this backup is already here.');
+            return;
+          }
+          const addedText = describeBackupItemCounts(restoreResult.addedCounts);
+          showBackupStatus(addedText === 'nothing' ? 'Restored: names and settings updated.' : `Restored: ${addedText} added back.`);
+        });
+    }
+
+    document.getElementById('backupDownloadButton').addEventListener('click', handleBackupDownloadPress);
+    document.getElementById('backupRestoreButton').addEventListener('click', () => backupRestoreFileInput.click());
+    backupRestoreFileInput.addEventListener('change', handleBackupRestoreFileChosen);
+
     document.getElementById('accountCloseButton').addEventListener('click', () => hideStatsSheet('accountSheetBackdrop'));
     if (accountSyncNowButton) {
       accountSyncNowButton.addEventListener('click', async () => { await syncNow(); });
