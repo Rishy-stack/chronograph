@@ -1660,6 +1660,23 @@
     @media (prefers-reduced-motion: reduce) {
       .gosho-card, .gosho-card *, .gosho-card::after { animation: none !important; }
     }
+    /* v2.43.0: backup reminder on the main screen (after 30 days without a backup). Neutral colours:
+       a gentle reminder, not a warning. Phone-readable: text and buttons 14 px, buttons 36 px tall. */
+    .backup-reminder {
+      display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 8px 10px;
+      margin: 10px var(--content-gutter) 0; padding: 8px 10px 8px 16px;
+      border-radius: 18px; border: 1px solid var(--color-border);
+      background: var(--color-surface-raised); color: var(--color-text-primary);
+      font-family: var(--font-ui); font-size: 14px;
+    }
+    .backup-reminder[hidden] { display: none; }
+    .backup-reminder > span { flex-basis: 100%; text-align: center; } /* message on top, both buttons side by side below */
+    .backup-reminder-button {
+      min-height: 36px; padding: 0 14px; border-radius: 999px; cursor: pointer; touch-action: manipulation;
+      border: 1px solid var(--color-border); background: transparent; color: var(--color-text-primary);
+      font-family: var(--font-ui); font-size: 14px; font-weight: 600;
+    }
+    .backup-reminder-button.is-primary { background: var(--color-accent-edit); border-color: var(--color-accent-edit); color: #1f1408; }
     /* 2027 card settings sheet */
     .gosho-settings-sheet { max-height: 88vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
     .gosho-settings-interval { display: inline-flex; align-items: center; gap: 8px; }
@@ -1828,6 +1845,13 @@
       <div class="today-goal-bar-fill" id="todayGoalBarFill"></div>
     </div>
   </section>
+
+  <!-- v2.43.0: backup reminder (see renderBackupReminder) -->
+  <div class="backup-reminder" id="backupReminder" role="status" hidden>
+    <span>No backup for 30 days</span>
+    <button class="backup-reminder-button is-primary" id="backupReminderBackUpButton">Back up</button>
+    <button class="backup-reminder-button" id="backupReminderNotNowButton">Not now</button>
+  </div>
 
   <div class="prayer-card" id="prayerCard" style="display:none">
     <div class="prayer-card-header"><span id="prayerCardLabel">PRAYER</span><span class="prayer-card-count" id="prayerCardCount"></span></div>
@@ -2076,6 +2100,7 @@
           <button class="backup-option" id="backupRestoreButton">Restore</button>
         </div>
       </div>
+      <p class="backup-status-line" id="backupLastLine"></p>
       <p class="backup-status-line" id="backupStatusLine" style="display:none"></p>
       <input type="file" class="backup-file-input" id="backupRestoreFileInput" accept=".json,application/json,text/plain" tabindex="-1" aria-hidden="true">
       <div class="theme-toggle-section">
@@ -2287,7 +2312,7 @@
   <script>
     // ============ Version ============
     // Bump on every change so the live build is identifiable (shown in Account sheet).
-    const APP_VERSION = '2.42.0';
+    const APP_VERSION = '2.43.0';
 
     // Timed sessions shorter than this are treated as accidental taps and not logged as their
     // own lap. Shared by Stop's auto-commit and the "New session" (bank-and-reset) button.
@@ -2367,6 +2392,11 @@
     let goshoFeedLastReadAttemptMs = 0;
     let goshoQuoteBeingEditedId = null;    // settings sheet: the library quote in the form (null: a new one)
     let goshoQuoteFormKind = 'gosho';
+
+    // ---- v2.43.0: backup reminder: constants (declared early: renderAll uses them) ----
+    const BACKUP_REMINDER_AFTER_MS = 30 * 24 * 60 * 60 * 1000;  // remind after 30 days without a backup
+    const BACKUP_REMINDER_PAUSE_MS = 7 * 24 * 60 * 60 * 1000;   // "Not now" pauses the reminder for 7 days
+    const BACKUP_REMINDER_STORAGE_KEY = 'chronograph:backupReminder:v1'; // this device only: first seen, paused until
 
     // v2.32.0: a single run (since Start or New session) this long shows a "forgot to stop?" notice.
     const LONG_RUN_WARNING_THRESHOLD_MS = 8 * 60 * 60 * 1000;
@@ -3082,6 +3112,13 @@
       else delete appState.goshoCard;
     }
 
+    // v2.43.0: when the last backup file was made. Synced, so one backup on any device counts for all;
+    // saved only once a backup is made, so the data of people who never back up stays as it was.
+    function restoreLastBackupStamp(source) {
+      if (source && typeof source.lastBackupAtMs === 'number' && source.lastBackupAtMs > 0) appState.lastBackupAtMs = source.lastBackupAtMs;
+      else delete appState.lastBackupAtMs;
+    }
+
     async function loadPersistedStateFromStorage() {
       try {
         // Prefer v2
@@ -3099,6 +3136,7 @@
             restoreStudySettings(parsedV2);
             restoreActivityOrderStamp(parsedV2);
             restoreGoshoCardSettings(parsedV2); // v2.42.0
+            restoreLastBackupStamp(parsedV2); // v2.43.0
             return;
           }
         }
@@ -4030,6 +4068,7 @@
       renderTodayGoalBar(); // v2.33.0
       renderDaimokuCounter();
       renderGoshoCard(); // v2.42.0
+      renderBackupReminder(); // v2.43.0
     }
 
     // ============ Study subjects (s# prefix) ============
@@ -7203,6 +7242,7 @@
         deletedActivityIds: mergedDeletedActivityIds,
         activityOrderModifiedMs: mergedActivityOrderModifiedMs,
         goshoCard: mergeGoshoCardSettings(localState.goshoCard, remoteState.goshoCard), // v2.42.0
+        lastBackupAtMs: Math.max(localState.lastBackupAtMs || 0, remoteState.lastBackupAtMs || 0) || undefined, // v2.43.0: the later backup
       };
     }
 
@@ -7223,6 +7263,7 @@
           deletedActivityIds: appState.deletedActivityIds,
           activityOrderModifiedMs: appState.activityOrderModifiedMs,
           goshoCard: appState.goshoCard, // v2.42.0
+          lastBackupAtMs: appState.lastBackupAtMs, // v2.43.0
         },
         remoteStateObject
       );
@@ -7236,6 +7277,7 @@
         deletedActivityIds: merged.deletedActivityIds,
         activityOrderModifiedMs: merged.activityOrderModifiedMs,
         goshoCard: merged.goshoCard, // v2.42.0 (undefined when neither side has used the card)
+        lastBackupAtMs: merged.lastBackupAtMs, // v2.43.0 (undefined when neither side has made a backup)
       };
       // B3: only adopt + re-render + persist if the merge actually changed our state.
       // Prevents needless cloud writes and cross-device write ping-pong.
@@ -7251,6 +7293,7 @@
       restoreStudySettings(candidate);
       restoreActivityOrderStamp(candidate);
       if (candidate.goshoCard) appState.goshoCard = candidate.goshoCard; // v2.42.0
+      if (candidate.lastBackupAtMs) appState.lastBackupAtMs = candidate.lastBackupAtMs; // v2.43.0
       rebuildActiveTimedSessionsFromActivities(); // v2.34.0: countdowns started or ended on another device
       renderAll();
       if (statsState.currentView === 'stats') renderStatsAll();
@@ -7306,6 +7349,7 @@
       restoreStudySettings(remoteStateObject);
       restoreActivityOrderStamp(remoteStateObject);
       restoreGoshoCardSettings(remoteStateObject); // v2.42.0: this account's card settings and quotes only
+      restoreLastBackupStamp(remoteStateObject); // v2.43.0: this account's last backup
       rebuildActiveTimedSessionsFromActivities(); // v2.34.0: this account's running countdowns
     }
 
@@ -7326,6 +7370,7 @@
       appState.deletedActivityIds = [];
       appState.activityOrderModifiedMs = 0; // v2.32.0
       delete appState.goshoCard; // v2.42.0: another account's card settings and quotes must not carry over
+      delete appState.lastBackupAtMs; // v2.43.0: nor its last backup time
     }
 
     async function activateCloudForUser(user) {
@@ -7656,6 +7701,7 @@
           try {
             await navigator.share({ files: [backupFile] });
             showBackupStatus('Backup file ready: ' + backupFileName);
+            recordBackupMade(createdAtMs); // v2.43.0
             return;
           } catch (shareError) {
             if (shareError && shareError.name === 'AbortError') { showBackupStatus('Backup not saved.'); return; }
@@ -7672,7 +7718,60 @@
       backupDownloadLink.remove();
       setTimeout(() => URL.revokeObjectURL(backupDownloadUrl), 60000);
       showBackupStatus('Backup downloaded: ' + backupFileName);
+      recordBackupMade(createdAtMs); // v2.43.0
     }
+
+    // ---- v2.43.0: backup reminder ----
+    // Remembers when a backup was made (synced), so the reminder waits another 30 days.
+    function recordBackupMade(backupMadeAtMs) {
+      appState.lastBackupAtMs = backupMadeAtMs;
+      persistStateToStorage();
+      renderBackupReminder();
+    }
+
+    function readBackupReminderRecord() {
+      try {
+        const reminderRecord = JSON.parse(localStorage.getItem(BACKUP_REMINDER_STORAGE_KEY) || 'null');
+        if (reminderRecord && typeof reminderRecord.firstSeenAtMs === 'number') return reminderRecord;
+      } catch (storageError) { /* unreadable: counted from now again */ }
+      return null;
+    }
+
+    function writeBackupReminderRecord(reminderRecord) {
+      try { localStorage.setItem(BACKUP_REMINDER_STORAGE_KEY, JSON.stringify(reminderRecord)); } catch (storageError) { /* full or unavailable */ }
+    }
+
+    // The reminder shows after 30 days without a backup, counted from the last backup or from when this
+    // version first ran on this device (so nobody is reminded right after updating), only when there is
+    // something to back up, and not while "Not now" has paused it. It also keeps the "Last backup" line
+    // in the account sheet up to date.
+    function renderBackupReminder() {
+      const reminderElement = document.getElementById('backupReminder');
+      const lastBackupLine = document.getElementById('backupLastLine');
+      if (!reminderElement || !lastBackupLine) return;
+      const nowMs = Date.now();
+      let reminderRecord = readBackupReminderRecord();
+      if (!reminderRecord) {
+        reminderRecord = { firstSeenAtMs: nowMs, pausedUntilMs: 0 };
+        writeBackupReminderRecord(reminderRecord);
+      }
+      const lastBackupAtMs = typeof appState.lastBackupAtMs === 'number' ? appState.lastBackupAtMs : 0;
+      lastBackupLine.textContent = lastBackupAtMs
+        ? 'Last backup: ' + new Date(lastBackupAtMs).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+        : 'No backup yet.';
+      const hasDataToBackUp = appState.activities.some(activityEntry => activityEntry.laps.length > 0);
+      const countedFromMs = Math.max(lastBackupAtMs, reminderRecord.firstSeenAtMs);
+      reminderElement.hidden = !(hasDataToBackUp && nowMs - countedFromMs >= BACKUP_REMINDER_AFTER_MS
+        && nowMs >= (reminderRecord.pausedUntilMs || 0));
+    }
+
+    document.getElementById('backupReminderBackUpButton').addEventListener('click', handleBackupDownloadPress);
+    document.getElementById('backupReminderNotNowButton').addEventListener('click', () => {
+      const reminderRecord = readBackupReminderRecord() || { firstSeenAtMs: Date.now(), pausedUntilMs: 0 };
+      reminderRecord.pausedUntilMs = Date.now() + BACKUP_REMINDER_PAUSE_MS;
+      writeBackupReminderRecord(reminderRecord);
+      renderBackupReminder();
+    });
 
     function isChronographBackup(parsedFile) {
       return Boolean(parsedFile && parsedFile.app === 'chronograph' && parsedFile.state
@@ -8009,7 +8108,9 @@
       const cardSettings = getGoshoCardSettings();
       document.getElementById('goshoCardTheme').textContent = cardSettings.themeWords;
       document.getElementById('goshoCardKind').textContent = cardQuote && cardQuote.kind === 'sensei' ? 'SENSEI' : 'GOSHO';
-      const emptyCardText = cardSettings.useDailyGoshoFeed
+      const emptyCardText = cardSettings.useDailyGoshoFeed && goshoFeedReadInFlight
+        ? 'Reading today\'s Gosho passages...' // v2.43.0: the feed is being read (first time on this device)
+        : cardSettings.useDailyGoshoFeed
         ? 'Gosho passages appear here once the Daily Gosho feed is read (it needs the internet). You can also add your own quotes in the settings.'
         : 'No quotes yet. Add your own in the settings (the button on the right).';
       const wordCount = writeGoshoQuoteWords(cardQuote ? cardQuote.text : emptyCardText);
@@ -8066,15 +8167,17 @@
       }
       refreshDailyGoshoFeedIfDue();
       const pickedQuote = pickGoshoCardQuote(Boolean(renderOptions && renderOptions.pickAnotherNow));
-      const pickedQuoteKey = pickedQuote ? pickedQuote.quoteKey : 'empty';
+      // v2.43.0: two empty states, so the note changes when the first read of the feed ends without passages.
+      const pickedQuoteKey = pickedQuote ? pickedQuote.quoteKey
+        : (goshoFeedReadInFlight && cardSettings.useDailyGoshoFeed ? 'empty-reading' : 'empty');
       if (cardElement.hidden) {
         cardElement.hidden = false;
-        goshoCardShownQuote = pickedQuote || { quoteKey: 'empty' };
+        goshoCardShownQuote = pickedQuote || { quoteKey: pickedQuoteKey };
         playGoshoCardEntrance(fillGoshoCardContent(pickedQuote));
         return;
       }
       if (!goshoCardShownQuote || goshoCardShownQuote.quoteKey !== pickedQuoteKey) {
-        goshoCardShownQuote = pickedQuote || { quoteKey: 'empty' };
+        goshoCardShownQuote = pickedQuote || { quoteKey: pickedQuoteKey };
         playGoshoQuoteChange(pickedQuote);
         return;
       }
