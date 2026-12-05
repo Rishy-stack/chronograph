@@ -72,6 +72,124 @@
       --button-transition: transform 120ms ease, box-shadow 120ms ease;
     }
 
+    /* v2.44.0: Sunrise theme. Light and warm: cream, apricot and mint, with soft raised buttons.
+       It also sets the colours from the second :root block (stats, timed button), so none of
+       Dark's colours show on a light background. */
+    :root[data-theme="sunrise"] {
+      --color-background: #fff5ea;
+      --color-surface: #fffbf6;
+      --color-surface-raised: #fbe7d6;
+      --color-border: #f0d9c4;
+      --color-text-primary: #2f2a33;
+      --color-text-muted: #7e6e66;
+      --color-text-dim: #c2b2a5;
+      --color-accent-start-bg: rgba(46, 158, 104, 0.16);
+      --color-accent-start-text: #1f7a52;
+      --color-accent-stop-bg: rgba(226, 104, 72, 0.16);
+      --color-accent-stop-text: #c4552f;
+      --color-accent-edit: #d9732e;
+      --color-accent-active-tab: #c9572a;
+      /* Chanting progress colours in the same order as Dark (blue, teal, green, amber, gold). */
+      --chant-progress-early: #6f9fd6;
+      --chant-progress-underway: #3fb0a3;
+      --chant-progress-halfway: #2e9e68;
+      --chant-progress-closing: #ef8f45;
+      --chant-progress-complete: #e0a526;
+      --button-shadow: 0 2px 6px rgba(170, 98, 46, 0.16), 0 1px 0 rgba(255, 255, 255, 0.85) inset;
+      --button-shadow-active: 0 1px 2px rgba(170, 98, 46, 0.22) inset;
+      --button-transition: transform 120ms ease, box-shadow 120ms ease;
+      --color-surface-deep: #f3dfcc;
+      --color-success-bg: rgba(46, 158, 104, 0.18);
+      --color-warning: #d99a1e;
+      --color-warning-track: #fbe6bc;
+      --color-warning-bg: rgba(217, 154, 30, 0.16);
+      --color-on-warning: #2b2208;
+      --color-edit-bg: rgba(217, 115, 46, 0.14);
+      --color-missed-dot: #c2b2a5;
+    }
+
+    /* v2.44.0: Lagoon theme. Light and cool: pale aqua, sky blue and sea green, with soft raised
+       buttons. Sets the same colours as Sunrise. */
+    :root[data-theme="lagoon"] {
+      --color-background: #eef7f7;
+      --color-surface: #f9fdfd;
+      --color-surface-raised: #d9edee;
+      --color-border: #cbe3e3;
+      --color-text-primary: #1c2f35;
+      --color-text-muted: #557079;
+      --color-text-dim: #a3bcc2;
+      --color-accent-start-bg: rgba(24, 160, 122, 0.16);
+      --color-accent-start-text: #11785f;
+      --color-accent-stop-bg: rgba(222, 112, 88, 0.16);
+      --color-accent-stop-text: #bf5a44;
+      --color-accent-edit: #c9862a;
+      --color-accent-active-tab: #0e7a96;
+      --chant-progress-early: #4a9bd6;
+      --chant-progress-underway: #26aeb0;
+      --chant-progress-halfway: #1fa883;
+      --chant-progress-closing: #e9a23b;
+      --chant-progress-complete: #d9b02f;
+      --button-shadow: 0 2px 6px rgba(36, 98, 110, 0.14), 0 1px 0 rgba(255, 255, 255, 0.85) inset;
+      --button-shadow-active: 0 1px 2px rgba(36, 98, 110, 0.2) inset;
+      --button-transition: transform 120ms ease, box-shadow 120ms ease;
+      --color-surface-deep: #d3e9ea;
+      --color-success-bg: rgba(24, 160, 122, 0.18);
+      --color-warning: #d9a027;
+      --color-warning-track: #f7e5b9;
+      --color-warning-bg: rgba(217, 160, 39, 0.16);
+      --color-on-warning: #2b2208;
+      --color-edit-bg: rgba(201, 134, 42, 0.14);
+      --color-missed-dot: #a3bcc2;
+    }
+
+    /* v2.44.0: Twilight theme. Dark: deep indigo, soft gold and mint, with a gentle lift on
+       buttons. Sets the same colours as Sunrise. */
+    :root[data-theme="twilight"] {
+      --color-background: #15161f;
+      --color-surface: #1e2131;
+      --color-surface-raised: #2a2e44;
+      --color-border: #2e3249;
+      --color-text-primary: #f2f0fa;
+      --color-text-muted: #a0a3bc;
+      --color-text-dim: #555a75;
+      --color-accent-start-bg: rgba(110, 224, 180, 0.16);
+      --color-accent-start-text: #6ee0b4;
+      --color-accent-stop-bg: rgba(255, 140, 120, 0.16);
+      --color-accent-stop-text: #ff8c78;
+      --color-accent-edit: #ffc56b;
+      --color-accent-active-tab: #5a66d6;
+      --chant-progress-early: #7aa2ff;
+      --chant-progress-underway: #5fd4d0;
+      --chant-progress-halfway: #6ee0b4;
+      --chant-progress-closing: #ffb86b;
+      --chant-progress-complete: #ffd66b;
+      --button-shadow: 0 2px 6px rgba(0, 0, 0, 0.35), 0 1px 0 rgba(255, 255, 255, 0.05) inset;
+      --button-shadow-active: 0 1px 2px rgba(0, 0, 0, 0.4) inset;
+      --button-transition: transform 120ms ease, box-shadow 120ms ease;
+      --color-surface-deep: #0f1018;
+      --color-success-bg: rgba(110, 224, 180, 0.18);
+      --color-warning: #ffc56b;
+      --color-warning-track: #f5e2b8;
+      --color-warning-bg: rgba(255, 197, 107, 0.16);
+      --color-on-warning: #2b2208;
+      --color-edit-bg: rgba(255, 197, 107, 0.16);
+      --color-missed-dot: #555a75;
+    }
+
+    /* v2.44.0: parts drawn in a fixed dark or white colour, made right for the light Sunrise and
+       Lagoon themes: a light top bar on Stats, and a visible 7-day average line and legend. */
+    :root[data-theme="sunrise"] .stats-top-bar { background: rgba(255, 245, 234, 0.88); }
+    :root[data-theme="lagoon"] .stats-top-bar { background: rgba(238, 247, 247, 0.88); }
+    :root[data-theme="sunrise"] .chart-avg-line,
+    :root[data-theme="lagoon"] .chart-avg-line { stroke: var(--color-text-muted); }
+    :root[data-theme="sunrise"] .legend-line,
+    :root[data-theme="lagoon"] .legend-line { background: var(--color-text-muted); }
+    /* Below-goal numbers on Stats are text in the warning colour, too light on these backgrounds. */
+    :root[data-theme="sunrise"] .cal-cell-low .cal-cell-num,
+    :root[data-theme="sunrise"] .day-detail-total.low { color: #93600a; }
+    :root[data-theme="lagoon"] .cal-cell-low .cal-cell-num,
+    :root[data-theme="lagoon"] .day-detail-total.low { color: #8a5a0b; }
+
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; }
 
     html, body {
@@ -632,14 +750,21 @@
       text-align: center;
       min-height: 17px;
     }
+    /* v2.44.0: the notice's own colours. It used the Stop colours, which are red in Dark: now a soft
+       amber there. Zen keeps the same look as before; the new themes have their own soft colours. */
+    :root { --color-long-run-warning-bg: rgba(255, 179, 64, 0.16); --color-long-run-warning-text: #ffb340; }
+    :root[data-theme="zen"] { --color-long-run-warning-bg: rgba(192, 131, 116, 0.22); --color-long-run-warning-text: #b5705f; }
+    :root[data-theme="sunrise"] { --color-long-run-warning-bg: #fde7d3; --color-long-run-warning-text: #9a4a12; }
+    :root[data-theme="lagoon"] { --color-long-run-warning-bg: #fff1d6; --color-long-run-warning-text: #8a5a0b; }
+    :root[data-theme="twilight"] { --color-long-run-warning-bg: #3b3222; --color-long-run-warning-text: #ffd58f; }
     /* v2.32.0: "forgot to stop?" notice when one run passes LONG_RUN_WARNING_THRESHOLD_MS */
     .long-run-warning {
       margin: 8px auto 0;
       padding: 6px 12px;
       width: max-content; max-width: 100%;
       border-radius: 999px;
-      background: var(--color-accent-stop-bg);
-      color: var(--color-accent-stop-text);
+      background: var(--color-long-run-warning-bg);
+      color: var(--color-long-run-warning-text);
       font-family: var(--font-ui);
       font-size: 13px; font-weight: 600;
       text-align: center;
@@ -1547,6 +1672,11 @@
       background: var(--color-background); color: var(--color-text-primary);
       box-shadow: var(--button-shadow);
     }
+    /* v2.44.0: five theme buttons do not fit beside the "Theme" label on a phone, so this row puts
+       them on their own line under the label, sharing the width (they wrap on very narrow screens). */
+    .theme-picker-section { flex-wrap: wrap; row-gap: 10px; }
+    .theme-picker-section .theme-toggle-options { flex: 1 1 100%; flex-wrap: wrap; }
+    .theme-picker-section .theme-option { flex: 1 1 auto; padding-left: 6px; padding-right: 6px; }
     .app-version-line {
       text-align: center; margin: 16px 0 0;
       font-family: var(--font-ui); font-size: 11px; color: var(--color-text-dim);
@@ -1583,64 +1713,151 @@
     .stop-undo-bar.is-visible { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
 
     /* ============ v2.42.0: 2027 Gosho card (Chanting screen) ============
-       An original design in red, gold and white. Its entrance plays when the card comes on screen
+       An original design; its colours come from the theme (v2.44.0). Its entrance plays when the card comes on screen
        and the quote changes with an ink effect; otherwise the card stays still, so nothing moves
        while chanting. Text sizes are for phones: quote 18 px, reference 14 px. */
+    /* v2.44.0: the card's colours for each theme (it was red, gold and white in every theme).
+       Dark: warm charcoal and gold. The other themes use their own colours, as in the previews. */
+    :root {
+      --gosho-card-background: linear-gradient(155deg, #1f1c17 0%, #24211b 55%, #2a261e 100%);
+      --gosho-card-shadow: 0 10px 26px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(233, 196, 106, 0.35);
+      --gosho-card-text: #f5f1e8;
+      --gosho-card-year: #f2d27a;
+      --gosho-card-soft-text: #dcc48e;
+      --gosho-card-accent: #e9c46a;
+      --gosho-card-chip-background: rgba(233, 196, 106, 0.14);
+      --gosho-card-chip-border: rgba(233, 196, 106, 0.5);
+      --gosho-card-chip-text: #f2d27a;
+      --gosho-card-button-background: rgba(255, 255, 255, 0.06);
+      --gosho-card-button-pressed: rgba(255, 255, 255, 0.14);
+      --gosho-card-button-border: rgba(233, 196, 106, 0.4);
+      --gosho-card-button-text: #f5f1e8;
+      --gosho-card-shimmer: rgba(255, 236, 190, 0.18);
+    }
+    :root[data-theme="zen"] {
+      --gosho-card-background: linear-gradient(155deg, #f7f3eb 0%, #f3ede2 55%, #efe7d9 100%);
+      --gosho-card-shadow: 0 6px 18px rgba(90, 78, 58, 0.14), inset 0 0 0 1px #ded5c5;
+      --gosho-card-text: #3c372f;
+      --gosho-card-year: #6f8160;
+      --gosho-card-soft-text: #6a6155;
+      --gosho-card-accent: #bf9355;
+      --gosho-card-chip-background: rgba(191, 147, 85, 0.16);
+      --gosho-card-chip-border: rgba(191, 147, 85, 0.45);
+      --gosho-card-chip-text: #7a5a2c;
+      --gosho-card-button-background: #fbf8f2;
+      --gosho-card-button-pressed: #ece4d6;
+      --gosho-card-button-border: #d4cab9;
+      --gosho-card-button-text: #3c372f;
+      --gosho-card-shimmer: rgba(255, 255, 255, 0.55);
+    }
+    :root[data-theme="sunrise"] {
+      --gosho-card-background: linear-gradient(155deg, #fffaf4 0%, #fff5ea 55%, #fff0e2 100%);
+      --gosho-card-shadow: 0 8px 22px rgba(170, 98, 46, 0.14), inset 0 0 0 1px #f4d9c3;
+      --gosho-card-text: #2f2a33;
+      --gosho-card-year: #c4581e;
+      --gosho-card-soft-text: #8a5a3c;
+      --gosho-card-accent: #d9732e;
+      --gosho-card-chip-background: #ffe3cf;
+      --gosho-card-chip-border: #f6c9a6;
+      --gosho-card-chip-text: #8a3d10;
+      --gosho-card-button-background: #ffffff;
+      --gosho-card-button-pressed: #fbe7d6;
+      --gosho-card-button-border: #f4d9c3;
+      --gosho-card-button-text: #8a3d10;
+      --gosho-card-shimmer: rgba(255, 255, 255, 0.6);
+    }
+    :root[data-theme="lagoon"] {
+      --gosho-card-background: linear-gradient(155deg, #f9fdfd 0%, #f1f9fa 55%, #e9f5f6 100%);
+      --gosho-card-shadow: 0 8px 22px rgba(36, 98, 110, 0.12), inset 0 0 0 1px #cbe6e4;
+      --gosho-card-text: #1c2f35;
+      --gosho-card-year: #0e7a96;
+      --gosho-card-soft-text: #4f6a73;
+      --gosho-card-accent: #2a9fb4;
+      --gosho-card-chip-background: #d7eff4;
+      --gosho-card-chip-border: #b9dfe8;
+      --gosho-card-chip-text: #0b5a7a;
+      --gosho-card-button-background: #ffffff;
+      --gosho-card-button-pressed: #d9edee;
+      --gosho-card-button-border: #cbe6e4;
+      --gosho-card-button-text: #0b5a7a;
+      --gosho-card-shimmer: rgba(255, 255, 255, 0.6);
+    }
+    :root[data-theme="twilight"] {
+      --gosho-card-background: linear-gradient(155deg, #1e2131 0%, #222539 55%, #252940 100%);
+      --gosho-card-shadow: 0 10px 26px rgba(0, 0, 0, 0.45), inset 0 0 0 1px #33384f;
+      --gosho-card-text: #f2f0fa;
+      --gosho-card-year: #ffc56b;
+      --gosho-card-soft-text: #ffd58f;
+      --gosho-card-accent: #ffc56b;
+      --gosho-card-chip-background: #3b3222;
+      --gosho-card-chip-border: rgba(255, 213, 143, 0.35);
+      --gosho-card-chip-text: #ffd58f;
+      --gosho-card-button-background: #2a2e44;
+      --gosho-card-button-pressed: #343a55;
+      --gosho-card-button-border: #3a3f5c;
+      --gosho-card-button-text: #e4e6f5;
+      --gosho-card-shimmer: rgba(255, 236, 190, 0.14);
+    }
     .gosho-card {
       position: relative; overflow: hidden;
       margin: 0 var(--content-gutter) 14px; padding: 14px 16px 16px;
       border-radius: 18px;
-      background: linear-gradient(155deg, #8e1610 0%, #a51d16 55%, #b3261a 100%);
-      color: #fff8ee;
-      box-shadow: 0 10px 26px rgba(96, 14, 8, 0.32), inset 0 0 0 1px rgba(242, 210, 122, 0.5);
+      background: var(--gosho-card-background);
+      color: var(--gosho-card-text);
+      box-shadow: var(--gosho-card-shadow);
       transform-origin: 50% 0%;
     }
     .gosho-card[hidden] { display: none; }
     .gosho-card-waves {
       position: absolute; left: 0; right: 0; bottom: 0; height: 30px; pointer-events: none; opacity: 0.3;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28' fill='none' stroke='%23f2d27a' stroke-width='1.1'%3E%3Cpath d='M0 14a14 14 0 0 1 28 0M4 14a10 10 0 0 1 20 0M8 14a6 6 0 0 1 12 0M-14 28a14 14 0 0 1 28 0M-10 28a10 10 0 0 1 20 0M-6 28a6 6 0 0 1 12 0M14 28a14 14 0 0 1 28 0M18 28a10 10 0 0 1 20 0M22 28a6 6 0 0 1 12 0'/%3E%3C/svg%3E");
-      background-size: 28px 28px; background-repeat: repeat-x; background-position: 0 100%;
+      /* v2.44.0: the wave shape is a mask filled with the theme's card colour (it was drawn in gold). */
+      background-color: var(--gosho-card-accent);
+      -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28' fill='none' stroke='%23f2d27a' stroke-width='1.1'%3E%3Cpath d='M0 14a14 14 0 0 1 28 0M4 14a10 10 0 0 1 20 0M8 14a6 6 0 0 1 12 0M-14 28a14 14 0 0 1 28 0M-10 28a10 10 0 0 1 20 0M-6 28a6 6 0 0 1 12 0M14 28a14 14 0 0 1 28 0M18 28a10 10 0 0 1 20 0M22 28a6 6 0 0 1 12 0'/%3E%3C/svg%3E");
+      mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28' fill='none' stroke='%23f2d27a' stroke-width='1.1'%3E%3Cpath d='M0 14a14 14 0 0 1 28 0M4 14a10 10 0 0 1 20 0M8 14a6 6 0 0 1 12 0M-14 28a14 14 0 0 1 28 0M-10 28a10 10 0 0 1 20 0M-6 28a6 6 0 0 1 12 0M14 28a14 14 0 0 1 28 0M18 28a10 10 0 0 1 20 0M22 28a6 6 0 0 1 12 0'/%3E%3C/svg%3E");
+      -webkit-mask-size: 28px 28px; mask-size: 28px 28px;
+      -webkit-mask-repeat: repeat-x; mask-repeat: repeat-x;
+      -webkit-mask-position: 0 100%; mask-position: 0 100%;
     }
-    .gosho-card-clouds { position: absolute; top: 8px; right: 70px; width: 150px; height: 36px; pointer-events: none; opacity: 0.55; } /* beside "2027", clear of the label and the quote */
+    .gosho-card-clouds { position: absolute; top: 8px; right: 70px; width: 150px; height: 36px; pointer-events: none; opacity: 0.55; stroke: var(--gosho-card-accent); } /* beside "2027", clear of the label and the quote */
     .gosho-card-head { position: relative; display: flex; align-items: center; gap: 10px; }
     .gosho-card-year {
       font-family: var(--font-display); font-size: 24px; font-weight: 700; letter-spacing: 0.08em;
-      color: #ffffff; perspective: 400px; flex-shrink: 0;
+      color: var(--gosho-card-year); perspective: 400px; flex-shrink: 0;
     }
     .gosho-card-digit { display: inline-block; }
     .gosho-card-theme {
       flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-      font-family: var(--font-ui); font-size: 13px; color: #f7e3a6;
+      font-family: var(--font-ui); font-size: 13px; color: var(--gosho-card-soft-text);
     }
     .gosho-card-kind {
       flex-shrink: 0; margin-left: auto; padding: 2px 9px; border-radius: 999px;
-      border: 1px solid rgba(242, 210, 122, 0.6); color: #f2d27a; background: rgba(142, 22, 16, 0.9);
+      border: 1px solid var(--gosho-card-chip-border); color: var(--gosho-card-chip-text); background: var(--gosho-card-chip-background);
       font-family: var(--font-ui); font-size: 12px; font-weight: 600; letter-spacing: 0.12em;
     }
     .gosho-card-quote {
       position: relative; margin: 12px 0 6px; cursor: pointer;
       font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
-      font-size: 18px; line-height: 1.55; color: #fff8ee; white-space: pre-line; overflow-wrap: anywhere;
+      font-size: 18px; line-height: 1.55; color: var(--gosho-card-text); white-space: pre-line; overflow-wrap: anywhere;
       display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 7; overflow: hidden;
     }
     .gosho-card-quote.is-expanded { display: block; -webkit-line-clamp: unset; }
     .gosho-card-word { display: inline-block; }
     .gosho-card-source {
       position: relative; margin: 0 0 12px;
-      font-family: var(--font-ui); font-size: 14px; line-height: 1.45; color: #f7e3a6;
+      font-family: var(--font-ui); font-size: 14px; line-height: 1.45; color: var(--gosho-card-soft-text);
     }
     .gosho-card-actions { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
     .gosho-card-action {
       min-height: 38px; padding: 0 14px; border-radius: 999px; cursor: pointer; touch-action: manipulation;
-      border: 1px solid rgba(247, 227, 166, 0.45); background: rgba(255, 248, 238, 0.12); color: #fff8ee;
+      border: 1px solid var(--gosho-card-button-border); background: var(--gosho-card-button-background); color: var(--gosho-card-button-text);
       font-family: var(--font-ui); font-size: 14px; font-weight: 600;
     }
-    .gosho-card-action:active { background: rgba(255, 248, 238, 0.26); }
+    .gosho-card-action:active { background: var(--gosho-card-button-pressed); }
     .gosho-card-action:disabled { opacity: 0.6; cursor: default; }
     .gosho-card-action.is-icon { width: 38px; padding: 0; margin-left: auto; display: inline-flex; align-items: center; justify-content: center; }
     .gosho-card::after {
       content: ''; position: absolute; inset: 0; pointer-events: none; transform: translateX(-130%);
-      background: linear-gradient(105deg, rgba(255, 255, 255, 0) 35%, rgba(255, 236, 190, 0.38) 50%, rgba(255, 255, 255, 0) 65%);
+      background: linear-gradient(105deg, rgba(255, 255, 255, 0) 35%, var(--gosho-card-shimmer) 50%, rgba(255, 255, 255, 0) 65%);
     }
     @keyframes goshoCardUnroll { 0% { transform: scaleY(0.06); opacity: 0; } 30% { opacity: 1; } 100% { transform: scaleY(1); opacity: 1; } }
     @keyframes goshoDigitFlip { 0% { transform: rotateX(90deg) translateY(-6px); opacity: 0; } 100% { transform: none; opacity: 1; } }
@@ -1657,6 +1874,10 @@
     .gosho-card.is-writing .gosho-card-actions { animation: goshoFadeIn 400ms ease-out both; animation-delay: var(--ink-end-delay, 0ms); }
     .gosho-card.is-erasing .gosho-card-word { animation: goshoInkOut 260ms ease-in both; }
     .gosho-card.is-shimmering::after { animation: goshoShimmer 1100ms ease-in-out both; }
+    /* v2.44.0: "Calmer" animation (card settings, this device): the card, or a new quote, only fades in. */
+    .gosho-card.is-fading-in { animation: goshoFadeIn 600ms ease-out both; }
+    .gosho-card.is-fading-quote .gosho-card-quote,
+    .gosho-card.is-fading-quote .gosho-card-source { animation: goshoFadeIn 500ms ease-out both; }
     @media (prefers-reduced-motion: reduce) {
       .gosho-card, .gosho-card *, .gosho-card::after { animation: none !important; }
     }
@@ -2086,11 +2307,14 @@
         </div>
         <div class="diag-log" id="diagLog"></div>
       </div>
-      <div class="theme-toggle-section">
+      <div class="theme-toggle-section theme-picker-section">
         <span class="theme-toggle-label">Theme</span>
         <div class="theme-toggle-options">
           <button class="theme-option is-selected" id="themeOptionDark" data-theme-name="dark">Dark</button>
           <button class="theme-option" id="themeOptionZen" data-theme-name="zen">Zen</button>
+          <button class="theme-option" id="themeOptionSunrise" data-theme-name="sunrise">Sunrise</button>
+          <button class="theme-option" id="themeOptionLagoon" data-theme-name="lagoon">Lagoon</button>
+          <button class="theme-option" id="themeOptionTwilight" data-theme-name="twilight">Twilight</button>
         </div>
       </div>
       <div class="theme-toggle-section">
@@ -2142,6 +2366,15 @@
         <div class="theme-toggle-options">
           <button class="gosho-option" id="goshoShowOnButton">On</button>
           <button class="gosho-option" id="goshoShowOffButton">Off</button>
+        </div>
+      </div>
+      <!-- v2.44.0: how the card moves, saved on this device only (see readGoshoCardAnimationChoice) -->
+      <div class="theme-toggle-section">
+        <span class="theme-toggle-label">Animation</span>
+        <div class="theme-toggle-options">
+          <button class="gosho-option" id="goshoAnimationFullButton" data-gosho-animation="full">Full</button>
+          <button class="gosho-option" id="goshoAnimationCalmerButton" data-gosho-animation="calmer">Calmer</button>
+          <button class="gosho-option" id="goshoAnimationNoneButton" data-gosho-animation="none">None</button>
         </div>
       </div>
       <div class="gosho-settings-block">
@@ -2312,7 +2545,7 @@
   <script>
     // ============ Version ============
     // Bump on every change so the live build is identifiable (shown in Account sheet).
-    const APP_VERSION = '2.43.0';
+    const APP_VERSION = '2.44.0';
 
     // Timed sessions shorter than this are treated as accidental taps and not logged as their
     // own lap. Shared by Stop's auto-commit and the "New session" (bank-and-reset) button.
@@ -2385,6 +2618,8 @@
     const GOSHO_CARD_SHOWN_STORAGE_KEY = 'chronograph:goshoCardShown:v1';  // this device only: which quote, since when
     const GOSHO_CARD_WORD_DELAY_MS = 45;
     const GOSHO_CARD_MAX_ANIMATED_WORDS = 60;
+    const GOSHO_CARD_ANIMATION_STORAGE_KEY = 'chronograph:goshoCardAnimation:v1';  // v2.44.0: this device only: 'full', 'calmer' or 'none'
+    const GOSHO_CARD_ANIMATION_CHOICES = ['full', 'calmer', 'none'];
     const SENSEI_DAILY_PAGE_MONTH_NAMES = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
     let goshoCardShownQuote = null;        // the quote the card shows now (null: card not on screen)
     let goshoCardAnimationTimers = [];
@@ -7531,7 +7766,7 @@
 
     // ---- Theme (device-level preference; not synced across devices) ----
     const THEME_STORAGE_KEY = 'chronograph:theme';
-    const AVAILABLE_THEMES = ['dark', 'zen'];
+    const AVAILABLE_THEMES = ['dark', 'zen', 'sunrise', 'lagoon', 'twilight']; // v2.44.0: Sunrise, Lagoon and Twilight added
     function applyTheme(themeName) {
       const safeName = AVAILABLE_THEMES.includes(themeName) ? themeName : 'dark';
       // 'dark' is the default :root with no attribute; others use data-theme.
@@ -8065,10 +8300,26 @@
       return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     }
 
+    // v2.44.0: how the card moves on this device (card settings; not synced, like the theme):
+    // 'full' (unroll, flip, ink, shimmer), 'calmer' (fade in only) or 'none'. Anything else means 'full'.
+    function readGoshoCardAnimationChoice() {
+      let savedChoice = null;
+      try { savedChoice = localStorage.getItem(GOSHO_CARD_ANIMATION_STORAGE_KEY); } catch (storageError) { /* unavailable */ }
+      return GOSHO_CARD_ANIMATION_CHOICES.includes(savedChoice) ? savedChoice : 'full';
+    }
+
+    function handleGoshoCardAnimationChoicePress(chosenAnimation) {
+      if (!GOSHO_CARD_ANIMATION_CHOICES.includes(chosenAnimation)) return;
+      try { localStorage.setItem(GOSHO_CARD_ANIMATION_STORAGE_KEY, chosenAnimation); } catch (storageError) { /* full or unavailable */ }
+      // Used from the next time the card comes on screen or changes its quote. Anything playing now
+      // finishes by itself: stopping it could cancel the step that writes a new quote.
+      renderGoshoCardSettings();
+    }
+
     function clearGoshoCardAnimations() {
       goshoCardAnimationTimers.forEach(timerId => clearTimeout(timerId));
       goshoCardAnimationTimers = [];
-      document.getElementById('goshoCard').classList.remove('is-entering', 'is-writing', 'is-erasing', 'is-shimmering');
+      document.getElementById('goshoCard').classList.remove('is-entering', 'is-writing', 'is-erasing', 'is-shimmering', 'is-fading-in', 'is-fading-quote'); // v2.44.0: and Calmer's
     }
 
     function scheduleGoshoCardStep(stepFunction, delayMs) {
@@ -8124,7 +8375,15 @@
     function playGoshoCardEntrance(wordCount) {
       clearGoshoCardAnimations();
       if (prefersReducedMotion()) return;
+      const animationChoice = readGoshoCardAnimationChoice(); // v2.44.0: card settings, this device
+      if (animationChoice === 'none') return;
       const cardElement = document.getElementById('goshoCard');
+      if (animationChoice === 'calmer') {
+        void cardElement.offsetWidth; // starts the fade from the beginning again
+        cardElement.classList.add('is-fading-in');
+        scheduleGoshoCardStep(clearGoshoCardAnimations, 700);
+        return;
+      }
       const inkStartMs = 750;
       const inkEndMs = inkStartMs + Math.min(wordCount, GOSHO_CARD_MAX_ANIMATED_WORDS) * GOSHO_CARD_WORD_DELAY_MS + 520;
       cardElement.style.setProperty('--ink-delay-base', inkStartMs + 'ms');
@@ -8139,7 +8398,16 @@
     function playGoshoQuoteChange(cardQuote) {
       clearGoshoCardAnimations();
       if (prefersReducedMotion()) { fillGoshoCardContent(cardQuote); return; }
+      const animationChoice = readGoshoCardAnimationChoice(); // v2.44.0: card settings, this device
+      if (animationChoice === 'none') { fillGoshoCardContent(cardQuote); return; }
       const cardElement = document.getElementById('goshoCard');
+      if (animationChoice === 'calmer') {
+        fillGoshoCardContent(cardQuote);
+        void cardElement.offsetWidth; // starts the fade from the beginning again
+        cardElement.classList.add('is-fading-quote');
+        scheduleGoshoCardStep(clearGoshoCardAnimations, 600);
+        return;
+      }
       cardElement.classList.add('is-erasing');
       scheduleGoshoCardStep(() => {
         const wordCount = fillGoshoCardContent(cardQuote);
@@ -8228,6 +8496,10 @@
       document.getElementById('goshoFeedOffButton').classList.toggle('is-selected', !cardSettings.useDailyGoshoFeed);
       document.getElementById('goshoShowOnButton').classList.toggle('is-selected', !cardSettings.isHidden);
       document.getElementById('goshoShowOffButton').classList.toggle('is-selected', cardSettings.isHidden);
+      const animationChoice = readGoshoCardAnimationChoice(); // v2.44.0: this device only
+      document.querySelectorAll('[data-gosho-animation]').forEach(animationButton => {
+        animationButton.classList.toggle('is-selected', animationButton.getAttribute('data-gosho-animation') === animationChoice);
+      });
       const themeWordsInput = document.getElementById('goshoThemeWordsInput');
       if (document.activeElement !== themeWordsInput) themeWordsInput.value = cardSettings.themeWords;
       document.getElementById('goshoKindGoshoButton').classList.toggle('is-selected', goshoQuoteFormKind === 'gosho');
@@ -8341,6 +8613,9 @@
     document.getElementById('goshoFeedOffButton').addEventListener('click', () => updateGoshoCardSetting(cardSettings => { cardSettings.useDailyGoshoFeed = false; }));
     document.getElementById('goshoShowOnButton').addEventListener('click', () => updateGoshoCardSetting(cardSettings => { cardSettings.isHidden = false; }));
     document.getElementById('goshoShowOffButton').addEventListener('click', () => updateGoshoCardSetting(cardSettings => { cardSettings.isHidden = true; }));
+    document.querySelectorAll('[data-gosho-animation]').forEach(animationButton => { // v2.44.0: saved on this device only
+      animationButton.addEventListener('click', () => handleGoshoCardAnimationChoicePress(animationButton.getAttribute('data-gosho-animation')));
+    });
     document.getElementById('goshoThemeWordsInput').addEventListener('change', changeEvent => {
       const enteredThemeWords = changeEvent.target.value.trim().slice(0, 80);
       updateGoshoCardSetting(cardSettings => { cardSettings.themeWords = enteredThemeWords; });
