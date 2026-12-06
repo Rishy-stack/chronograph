@@ -2655,7 +2655,17 @@
   <script>
     // ============ Version ============
     // Bump on every change so the live build is identifiable (shown in Account sheet).
-    const APP_VERSION = '2.45.0';
+    const APP_VERSION = '2.46.0';
+    // v2.46.0: looking for a newer version on the site (see checkForNewerAppVersion).
+    const APP_UPDATE_FIRST_CHECK_DELAY_MS = 4000;          // a look 4 s after opening, if the page-show event did not bring one
+    const APP_UPDATE_CHECK_INTERVAL_MS = 10 * 60 * 1000;   // then every 10 minutes while the app is open
+    const APP_UPDATE_RECHECK_GAP_MS = 60 * 1000;           // coming back on screen looks at most once a minute
+    const APP_UPDATE_QUIET_POLL_MS = 5000;                 // a waiting update goes in within 5 s of a quiet moment
+    const APP_UPDATE_QUIET_AFTER_TOUCH_MS = 4000;          // not within 4 s of a tap or key press
+    const APP_UPDATE_RELOAD_RETRY_MS = 10 * 60 * 1000;     // one reload per new version per 10 minutes (no reload loop)
+    const APP_UPDATE_RELOAD_STORAGE_KEY = 'chronograph:updateReload:v1';
+    const APP_UPDATE_CHECK_TIMEOUT_MS = 20 * 1000;         // a look that gets no answer in 20 s is given up
+    const APP_UPDATE_MAX_CLOUD_WAIT_MS = 30 * 60 * 1000;   // after 30 minutes an update stops waiting for the cloud
 
     // Timed sessions shorter than this are treated as accidental taps and not logged as their
     // own lap. Shared by Stop's auto-commit and the "New session" (bank-and-reset) button.
@@ -8922,6 +8932,115 @@
     window.addEventListener('pageshow', catchUpWithCloudAfterAway);
     window.addEventListener('focus', catchUpWithCloudAfterAway);
     setInterval(catchUpWithCloudAfterAway, CLOUD_CATCH_UP_CHECK_INTERVAL_MS);
+
+    // v2.46.0: always run the latest version. The site lets phones keep a copy of the app for 10
+    // minutes, and a home-screen app often resumes the open page without loading it again, so a new
+    // release could take long to show. The app asks the site for its page past the phone's copy (a
+    // short "has it changed?" request; the page is only downloaded again when it changed) when it
+    // opens, when it comes back on screen and every 10 minutes while on screen. When the page there has
+    // a newer APP_VERSION, the app reloads into it at a quiet moment: nothing open (a sheet, a pop-up,
+    // Stats, the Undo bar), no typing, no tap in the last 4 s, not just back from Google sign-in, and
+    // the cloud not busy. Everything is saved first, so sessions, timers and sync carry on after the
+    // reload. Offline, nothing happens.
+    let appUpdateCheckInFlight = false;
+    let lastAppUpdateCheckAtMs = 0;
+    let newerAppVersionWaiting = null;
+    let newerAppVersionFoundAtMs = 0;
+    let lastUserInteractionAtMs = 0;
+    ['pointerdown', 'touchstart', 'keydown'].forEach(interactionEventName => {
+      document.addEventListener(interactionEventName, () => { lastUserInteractionAtMs = Date.now(); }, { capture: true, passive: true });
+    });
+
+    // 1 when firstVersion is newer, -1 when older, 0 when the same ("2.46.0" style versions).
+    function compareAppVersions(firstVersion, secondVersion) {
+      const firstParts = String(firstVersion).split('.').map(Number);
+      const secondParts = String(secondVersion).split('.').map(Number);
+      for (let partIndex = 0; partIndex < 3; partIndex++) {
+        const partDifference = (firstParts[partIndex] || 0) - (secondParts[partIndex] || 0);
+        if (partDifference !== 0) return partDifference > 0 ? 1 : -1;
+      }
+      return 0;
+    }
+
+    function isQuietMomentForAppUpdate() {
+      if (document.querySelector('.sheet-backdrop.is-visible, .edit-modal-backdrop.is-visible, .stats-view.is-visible, .stop-undo-bar.is-visible')) return false;
+      const focusedElement = document.activeElement;
+      if (focusedElement && (focusedElement.matches('input, textarea, select') || focusedElement.isContentEditable)) return false;
+      // Just back from Google sign-in: the page address still carries what sign-in needs.
+      if (/[?&#](code|access_token|error_description)=/.test(window.location.href)) return false;
+      // The cloud is busy: a write waiting or under way, or the first sync after opening or signing in.
+      // After 30 minutes the update goes in anyway (everything is saved on this device and the cloud
+      // catches up after the reload), so a cloud problem can never hold back the release that fixes it.
+      const cloudBusy = Boolean(cloudSync._pendingSerialized || cloudSync._inFlight || (currentUser && !cloudSync.hydrated));
+      if (cloudBusy && Date.now() - newerAppVersionFoundAtMs < APP_UPDATE_MAX_CLOUD_WAIT_MS) return false;
+      return Date.now() - lastUserInteractionAtMs >= APP_UPDATE_QUIET_AFTER_TOUCH_MS;
+    }
+
+    // Returns false when a reload for this version was already tried in the last 10 minutes (the phone
+    // still had its old copy), or when that try cannot be recorded: the app never keeps reloading.
+    function reloadIntoNewerAppVersion(newerVersion) {
+      let lastReloadTry = null;
+      try { lastReloadTry = JSON.parse(localStorage.getItem(APP_UPDATE_RELOAD_STORAGE_KEY) || 'null'); } catch (storageError) { lastReloadTry = null; }
+      if (lastReloadTry && lastReloadTry.targetVersion === newerVersion
+          && Math.abs(Date.now() - Number(lastReloadTry.atMs)) < APP_UPDATE_RELOAD_RETRY_MS) return false;
+      try {
+        localStorage.setItem(APP_UPDATE_RELOAD_STORAGE_KEY, JSON.stringify({ targetVersion: newerVersion, atMs: Date.now() }));
+      } catch (storageError) { return false; }
+      persistStateToStorage();
+      window.location.reload();
+      return true;
+    }
+
+    function reloadIntoNewerAppVersionWhenQuiet() {
+      if (!newerAppVersionWaiting || !isQuietMomentForAppUpdate()) return;
+      if (!reloadIntoNewerAppVersion(newerAppVersionWaiting)) newerAppVersionWaiting = null; // looked for again at the next check
+    }
+
+    async function checkForNewerAppVersion() {
+      if (appUpdateCheckInFlight || typeof fetch !== 'function') return;
+      if (navigator && navigator.onLine === false) return;
+      appUpdateCheckInFlight = true;
+      lastAppUpdateCheckAtMs = Date.now();
+      // A connection that never answers must not keep the next looks from happening.
+      let giveUpTimer = null;
+      const giveUpWhenNoAnswer = new Promise((resolve, reject) => {
+        giveUpTimer = setTimeout(() => reject(new Error('no answer from the site')), APP_UPDATE_CHECK_TIMEOUT_MS);
+      });
+      giveUpWhenNoAnswer.catch(() => {});
+      try {
+        // 'no-cache': the site is asked whether the page changed even when the phone's copy is
+        // under 10 minutes old, and a changed page replaces that copy, so the reload loads it.
+        const pageResponse = await Promise.race([
+          fetch(window.location.href.split('#')[0], { cache: 'no-cache', credentials: 'same-origin' }), giveUpWhenNoAnswer]);
+        if (!pageResponse.ok) return;
+        const versionMatch = (await Promise.race([pageResponse.text(), giveUpWhenNoAnswer])).match(/const APP_VERSION = '(\d+\.\d+\.\d+)';/);
+        if (!versionMatch || compareAppVersions(versionMatch[1], APP_VERSION) <= 0) return;
+        if (newerAppVersionWaiting !== versionMatch[1]) { newerAppVersionWaiting = versionMatch[1]; newerAppVersionFoundAtMs = Date.now(); }
+        reloadIntoNewerAppVersionWhenQuiet();
+      } catch (updateCheckError) {
+        /* no answer from the site: looked for again at the next check */
+      } finally {
+        clearTimeout(giveUpTimer);
+        appUpdateCheckInFlight = false;
+      }
+    }
+
+    function checkForNewerAppVersionOnReturn() {
+      if (document.visibilityState !== 'visible') return;
+      if (Date.now() - lastAppUpdateCheckAtMs < APP_UPDATE_RECHECK_GAP_MS) { reloadIntoNewerAppVersionWhenQuiet(); return; }
+      checkForNewerAppVersion();
+    }
+    document.addEventListener('visibilitychange', checkForNewerAppVersionOnReturn);
+    window.addEventListener('pageshow', checkForNewerAppVersionOnReturn);
+    window.addEventListener('focus', checkForNewerAppVersionOnReturn);
+    window.addEventListener('online', checkForNewerAppVersionOnReturn); // on screen, at most once a minute
+    setTimeout(checkForNewerAppVersionOnReturn, APP_UPDATE_FIRST_CHECK_DELAY_MS); // unless the page-show check at opening already asked
+    // Every 5 s: a waiting update goes in once things are quiet, and every 10 minutes on screen the
+    // site is asked again (this also notices a computer that slept with the app open).
+    setInterval(() => {
+      if (document.visibilityState === 'visible' && Date.now() - lastAppUpdateCheckAtMs >= APP_UPDATE_CHECK_INTERVAL_MS) checkForNewerAppVersion();
+      else reloadIntoNewerAppVersionWhenQuiet();
+    }, APP_UPDATE_QUIET_POLL_MS);
 
     // v2.21.0 — SAFETY NET, independent of requestAnimationFrame. rAF stops entirely while
     // a tab is hidden and (before the finally-guard above) could die on a throw, which left
