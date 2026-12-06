@@ -1717,74 +1717,75 @@
        and the quote changes with an ink effect; otherwise the card stays still, so nothing moves
        while chanting. Text sizes are for phones: quote 18 px, reference 14 px. */
     /* v2.44.0: the card's colours for each theme (it was red, gold and white in every theme).
-       Dark: warm charcoal and gold. The other themes use their own colours, as in the previews. */
+       v2.45.0: these are the "Tone on tone" colours, a soft shade of each theme's own colour family
+       (they stood out too little from the page). */
     :root {
-      --gosho-card-background: linear-gradient(155deg, #1f1c17 0%, #24211b 55%, #2a261e 100%);
-      --gosho-card-shadow: 0 10px 26px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(233, 196, 106, 0.35);
+      --gosho-card-background: linear-gradient(155deg, #2a251c 0%, #2f291f 55%, #352e22 100%);
+      --gosho-card-shadow: 0 10px 26px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(233, 196, 106, 0.5);
       --gosho-card-text: #f5f1e8;
       --gosho-card-year: #f2d27a;
-      --gosho-card-soft-text: #dcc48e;
+      --gosho-card-soft-text: #e2c98f;
       --gosho-card-accent: #e9c46a;
-      --gosho-card-chip-background: rgba(233, 196, 106, 0.14);
+      --gosho-card-chip-background: rgba(233, 196, 106, 0.16);
       --gosho-card-chip-border: rgba(233, 196, 106, 0.5);
       --gosho-card-chip-text: #f2d27a;
-      --gosho-card-button-background: rgba(255, 255, 255, 0.06);
+      --gosho-card-button-background: rgba(255, 255, 255, 0.08);
       --gosho-card-button-pressed: rgba(255, 255, 255, 0.14);
-      --gosho-card-button-border: rgba(233, 196, 106, 0.4);
+      --gosho-card-button-border: rgba(233, 196, 106, 0.45);
       --gosho-card-button-text: #f5f1e8;
       --gosho-card-shimmer: rgba(255, 236, 190, 0.18);
     }
     :root[data-theme="zen"] {
-      --gosho-card-background: linear-gradient(155deg, #f7f3eb 0%, #f3ede2 55%, #efe7d9 100%);
-      --gosho-card-shadow: 0 6px 18px rgba(90, 78, 58, 0.14), inset 0 0 0 1px #ded5c5;
+      --gosho-card-background: linear-gradient(155deg, #e0e6d6 0%, #d8dfcb 55%, #cfd8c0 100%);
+      --gosho-card-shadow: 0 8px 20px rgba(80, 96, 66, 0.18), inset 0 0 0 1px #b4c2a5;
       --gosho-card-text: #3c372f;
-      --gosho-card-year: #6f8160;
-      --gosho-card-soft-text: #6a6155;
-      --gosho-card-accent: #bf9355;
-      --gosho-card-chip-background: rgba(191, 147, 85, 0.16);
-      --gosho-card-chip-border: rgba(191, 147, 85, 0.45);
-      --gosho-card-chip-text: #7a5a2c;
-      --gosho-card-button-background: #fbf8f2;
-      --gosho-card-button-pressed: #ece4d6;
-      --gosho-card-button-border: #d4cab9;
+      --gosho-card-year: #4f6044;
+      --gosho-card-soft-text: #4f5345;
+      --gosho-card-accent: #a88a55;
+      --gosho-card-chip-background: #f3f5ee;
+      --gosho-card-chip-border: #b4c2a5;
+      --gosho-card-chip-text: #4a5a3e;
+      --gosho-card-button-background: #f7f8f2;
+      --gosho-card-button-pressed: #e6ebdc;
+      --gosho-card-button-border: #b4c2a5;
       --gosho-card-button-text: #3c372f;
       --gosho-card-shimmer: rgba(255, 255, 255, 0.55);
     }
     :root[data-theme="sunrise"] {
-      --gosho-card-background: linear-gradient(155deg, #fffaf4 0%, #fff5ea 55%, #fff0e2 100%);
-      --gosho-card-shadow: 0 8px 22px rgba(170, 98, 46, 0.14), inset 0 0 0 1px #f4d9c3;
+      --gosho-card-background: linear-gradient(155deg, #ffe8d6 0%, #ffdfc8 55%, #ffd6ba 100%);
+      --gosho-card-shadow: 0 8px 22px rgba(170, 98, 46, 0.18), inset 0 0 0 1px #f0c19c;
       --gosho-card-text: #2f2a33;
-      --gosho-card-year: #c4581e;
-      --gosho-card-soft-text: #8a5a3c;
+      --gosho-card-year: #ad4a18;
+      --gosho-card-soft-text: #74431f;
       --gosho-card-accent: #d9732e;
-      --gosho-card-chip-background: #ffe3cf;
-      --gosho-card-chip-border: #f6c9a6;
+      --gosho-card-chip-background: #fff5ec;
+      --gosho-card-chip-border: #f0c19c;
       --gosho-card-chip-text: #8a3d10;
-      --gosho-card-button-background: #ffffff;
-      --gosho-card-button-pressed: #fbe7d6;
-      --gosho-card-button-border: #f4d9c3;
+      --gosho-card-button-background: #fffaf6;
+      --gosho-card-button-pressed: #ffe8d6;
+      --gosho-card-button-border: #f0c19c;
       --gosho-card-button-text: #8a3d10;
       --gosho-card-shimmer: rgba(255, 255, 255, 0.6);
     }
     :root[data-theme="lagoon"] {
-      --gosho-card-background: linear-gradient(155deg, #f9fdfd 0%, #f1f9fa 55%, #e9f5f6 100%);
-      --gosho-card-shadow: 0 8px 22px rgba(36, 98, 110, 0.12), inset 0 0 0 1px #cbe6e4;
+      --gosho-card-background: linear-gradient(155deg, #dcf0f4 0%, #d1eaf0 55%, #c6e4ec 100%);
+      --gosho-card-shadow: 0 8px 22px rgba(36, 98, 110, 0.16), inset 0 0 0 1px #a6d2dd;
       --gosho-card-text: #1c2f35;
-      --gosho-card-year: #0e7a96;
-      --gosho-card-soft-text: #4f6a73;
-      --gosho-card-accent: #2a9fb4;
-      --gosho-card-chip-background: #d7eff4;
-      --gosho-card-chip-border: #b9dfe8;
+      --gosho-card-year: #0b6680;
+      --gosho-card-soft-text: #3b5b64;
+      --gosho-card-accent: #2a8fa6;
+      --gosho-card-chip-background: #f1fafc;
+      --gosho-card-chip-border: #a6d2dd;
       --gosho-card-chip-text: #0b5a7a;
-      --gosho-card-button-background: #ffffff;
-      --gosho-card-button-pressed: #d9edee;
-      --gosho-card-button-border: #cbe6e4;
+      --gosho-card-button-background: #f7fcfd;
+      --gosho-card-button-pressed: #dcf0f4;
+      --gosho-card-button-border: #a6d2dd;
       --gosho-card-button-text: #0b5a7a;
       --gosho-card-shimmer: rgba(255, 255, 255, 0.6);
     }
     :root[data-theme="twilight"] {
-      --gosho-card-background: linear-gradient(155deg, #1e2131 0%, #222539 55%, #252940 100%);
-      --gosho-card-shadow: 0 10px 26px rgba(0, 0, 0, 0.45), inset 0 0 0 1px #33384f;
+      --gosho-card-background: linear-gradient(155deg, #292a4f 0%, #2e2f5b 55%, #333466 100%);
+      --gosho-card-shadow: 0 10px 26px rgba(0, 0, 0, 0.5), inset 0 0 0 1px #474a85;
       --gosho-card-text: #f2f0fa;
       --gosho-card-year: #ffc56b;
       --gosho-card-soft-text: #ffd58f;
@@ -1792,10 +1793,94 @@
       --gosho-card-chip-background: #3b3222;
       --gosho-card-chip-border: rgba(255, 213, 143, 0.35);
       --gosho-card-chip-text: #ffd58f;
-      --gosho-card-button-background: #2a2e44;
-      --gosho-card-button-pressed: #343a55;
-      --gosho-card-button-border: #3a3f5c;
-      --gosho-card-button-text: #e4e6f5;
+      --gosho-card-button-background: #363871;
+      --gosho-card-button-pressed: #404285;
+      --gosho-card-button-border: #4f5293;
+      --gosho-card-button-text: #eeeefc;
+      --gosho-card-shimmer: rgba(255, 236, 190, 0.14);
+    }
+    /* v2.45.0: "Partner colour", a soft colour that pairs with each theme's page (Dark: navy and gold;
+       Zen: blush and sage; Sunrise: mint and apricot; Lagoon: sand and teal; Twilight: deep teal and gold).
+       Used when the card has data-card-colours="partner" (see applyGoshoCardColourSet); the theme
+       rules set every colour, so the Dark rule never shows through in another theme. */
+    .gosho-card[data-card-colours="partner"] {
+      --gosho-card-background: linear-gradient(155deg, #141d2c 0%, #182335 55%, #1c2a3f 100%);
+      --gosho-card-shadow: 0 10px 26px rgba(0, 0, 0, 0.6), inset 0 0 0 1px rgba(233, 196, 106, 0.4);
+      --gosho-card-text: #eef2f8;
+      --gosho-card-year: #f2d27a;
+      --gosho-card-soft-text: #e2c98f;
+      --gosho-card-accent: #e9c46a;
+      --gosho-card-chip-background: rgba(233, 196, 106, 0.14);
+      --gosho-card-chip-border: rgba(233, 196, 106, 0.5);
+      --gosho-card-chip-text: #f2d27a;
+      --gosho-card-button-background: rgba(255, 255, 255, 0.07);
+      --gosho-card-button-pressed: rgba(255, 255, 255, 0.14);
+      --gosho-card-button-border: rgba(233, 196, 106, 0.4);
+      --gosho-card-button-text: #eef2f8;
+      --gosho-card-shimmer: rgba(255, 236, 190, 0.18);
+    }
+    :root[data-theme="zen"] .gosho-card[data-card-colours="partner"] {
+      --gosho-card-background: linear-gradient(155deg, #f3e4da 0%, #eedacd 55%, #e8d0c1 100%);
+      --gosho-card-shadow: 0 8px 20px rgba(120, 80, 60, 0.16), inset 0 0 0 1px #d6b6a4;
+      --gosho-card-text: #3c372f;
+      --gosho-card-year: #566a49;
+      --gosho-card-soft-text: #6b4f43;
+      --gosho-card-accent: #7f9070;
+      --gosho-card-chip-background: #f8eee8;
+      --gosho-card-chip-border: #d6b6a4;
+      --gosho-card-chip-text: #7a4a38;
+      --gosho-card-button-background: #fbf5f1;
+      --gosho-card-button-pressed: #efdfd5;
+      --gosho-card-button-border: #d6b6a4;
+      --gosho-card-button-text: #3c372f;
+      --gosho-card-shimmer: rgba(255, 255, 255, 0.55);
+    }
+    :root[data-theme="sunrise"] .gosho-card[data-card-colours="partner"] {
+      --gosho-card-background: linear-gradient(155deg, #e6f5ec 0%, #dcf1e4 55%, #d1ecdb 100%);
+      --gosho-card-shadow: 0 8px 22px rgba(46, 120, 86, 0.16), inset 0 0 0 1px #a8d6bb;
+      --gosho-card-text: #2f2a33;
+      --gosho-card-year: #b9541d;
+      --gosho-card-soft-text: #3f6b52;
+      --gosho-card-accent: #e58a4e;
+      --gosho-card-chip-background: #fff1e6;
+      --gosho-card-chip-border: #f3c7a5;
+      --gosho-card-chip-text: #8a3d10;
+      --gosho-card-button-background: #f8fdfa;
+      --gosho-card-button-pressed: #dcf1e4;
+      --gosho-card-button-border: #a8d6bb;
+      --gosho-card-button-text: #1f6a48;
+      --gosho-card-shimmer: rgba(255, 255, 255, 0.6);
+    }
+    :root[data-theme="lagoon"] .gosho-card[data-card-colours="partner"] {
+      --gosho-card-background: linear-gradient(155deg, #fdf5e8 0%, #f9eedb 55%, #f5e6cf 100%);
+      --gosho-card-shadow: 0 8px 22px rgba(140, 110, 60, 0.16), inset 0 0 0 1px #e5cfa8;
+      --gosho-card-text: #1c2f35;
+      --gosho-card-year: #0e7a96;
+      --gosho-card-soft-text: #3e6470;
+      --gosho-card-accent: #2a9fb4;
+      --gosho-card-chip-background: #e3f4f7;
+      --gosho-card-chip-border: #b9dfe8;
+      --gosho-card-chip-text: #0b5a7a;
+      --gosho-card-button-background: #fffcf6;
+      --gosho-card-button-pressed: #f6ead6;
+      --gosho-card-button-border: #e5cfa8;
+      --gosho-card-button-text: #0b5a7a;
+      --gosho-card-shimmer: rgba(255, 255, 255, 0.6);
+    }
+    :root[data-theme="twilight"] .gosho-card[data-card-colours="partner"] {
+      --gosho-card-background: linear-gradient(155deg, #18303a 0%, #1b3742 55%, #1f3e4a 100%);
+      --gosho-card-shadow: 0 10px 26px rgba(0, 0, 0, 0.5), inset 0 0 0 1px #2f5563;
+      --gosho-card-text: #eef7f6;
+      --gosho-card-year: #ffc56b;
+      --gosho-card-soft-text: #ffd58f;
+      --gosho-card-accent: #6ee0b4;
+      --gosho-card-chip-background: #3b3222;
+      --gosho-card-chip-border: rgba(255, 213, 143, 0.35);
+      --gosho-card-chip-text: #ffd58f;
+      --gosho-card-button-background: #22424e;
+      --gosho-card-button-pressed: #2a4f5d;
+      --gosho-card-button-border: #335d6c;
+      --gosho-card-button-text: #eef7f6;
       --gosho-card-shimmer: rgba(255, 236, 190, 0.14);
     }
     .gosho-card {
@@ -1920,6 +2005,10 @@
       padding: 7px 16px; border-radius: 8px; cursor: pointer; touch-action: manipulation;
     }
     .gosho-option.is-selected { background: var(--color-background); color: var(--color-text-primary); box-shadow: var(--button-shadow); }
+    /* v2.45.0: the card's Colours row uses the Theme row layout (.theme-picker-section), so its three
+       longer names fit under the label; the "Switch every" row shows only while Switch is chosen. */
+    .theme-picker-section .gosho-option { flex: 1 1 auto; padding-left: 6px; padding-right: 6px; }
+    .gosho-colours-switch-row[hidden] { display: none; }
     .stop-undo-button {
       background: var(--color-accent-edit); color: #1f1408; border: none; border-radius: 10px;
       font-family: var(--font-ui); font-size: 15px; font-weight: 600;
@@ -2377,6 +2466,27 @@
           <button class="gosho-option" id="goshoAnimationNoneButton" data-gosho-animation="none">None</button>
         </div>
       </div>
+      <!-- v2.45.0: the card's colours, saved on this device only (see readGoshoCardColourSettings) -->
+      <div class="theme-toggle-section theme-picker-section">
+        <span class="theme-toggle-label">Colours</span>
+        <div class="theme-toggle-options">
+          <button class="gosho-option" id="goshoColoursToneButton" data-gosho-colours="tone">Tone on tone</button>
+          <button class="gosho-option" id="goshoColoursPartnerButton" data-gosho-colours="partner">Partner colour</button>
+          <button class="gosho-option" id="goshoColoursSwitchButton" data-gosho-colours="switch">Switch</button>
+        </div>
+      </div>
+      <div class="theme-toggle-section gosho-colours-switch-row" id="goshoColoursSwitchRow">
+        <span class="theme-toggle-label">Switch every</span>
+        <span class="gosho-settings-interval">
+          <input class="gosho-settings-input gosho-settings-number" id="goshoColoursSwitchAmountInput" type="number" inputmode="numeric" min="1" max="999" step="1" aria-label="Switch colours every (number)">
+          <select class="gosho-settings-input" id="goshoColoursSwitchUnitSelect" aria-label="Switch colours every (unit)">
+            <option value="minutes">minutes</option>
+            <option value="hours">hours</option>
+            <option value="days">days</option>
+            <option value="weeks">weeks</option>
+          </select>
+        </span>
+      </div>
       <div class="gosho-settings-block">
         <label class="theme-toggle-label" for="goshoThemeWordsInput">2027 theme words (optional)</label>
         <input class="gosho-settings-input gosho-settings-wide" id="goshoThemeWordsInput" type="text" maxlength="80" placeholder="Shown next to 2027">
@@ -2545,7 +2655,7 @@
   <script>
     // ============ Version ============
     // Bump on every change so the live build is identifiable (shown in Account sheet).
-    const APP_VERSION = '2.44.0';
+    const APP_VERSION = '2.45.0';
 
     // Timed sessions shorter than this are treated as accidental taps and not logged as their
     // own lap. Shared by Stop's auto-commit and the "New session" (bank-and-reset) button.
@@ -2620,6 +2730,8 @@
     const GOSHO_CARD_MAX_ANIMATED_WORDS = 60;
     const GOSHO_CARD_ANIMATION_STORAGE_KEY = 'chronograph:goshoCardAnimation:v1';  // v2.44.0: this device only: 'full', 'calmer' or 'none'
     const GOSHO_CARD_ANIMATION_CHOICES = ['full', 'calmer', 'none'];
+    const GOSHO_CARD_COLOURS_STORAGE_KEY = 'chronograph:goshoCardColours:v1';  // v2.45.0: this device only: { style, switchEveryAmount, switchEveryUnit }
+    const GOSHO_CARD_COLOUR_STYLES = ['tone', 'partner', 'switch'];
     const SENSEI_DAILY_PAGE_MONTH_NAMES = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
     let goshoCardShownQuote = null;        // the quote the card shows now (null: card not on screen)
     let goshoCardAnimationTimers = [];
@@ -8316,6 +8428,48 @@
       renderGoshoCardSettings();
     }
 
+    // v2.45.0: the card's colours on this device (card settings; not synced, like the theme):
+    // 'tone' (Tone on tone), 'partner' (Partner colour) or 'switch' (they take turns every
+    // switchEveryAmount switchEveryUnit). Anything missing or unknown falls back to switching every 1 day.
+    function readGoshoCardColourSettings() {
+      const defaultColourSettings = { style: 'switch', switchEveryAmount: 1, switchEveryUnit: 'days' };
+      let savedSettings = null;
+      try { savedSettings = JSON.parse(localStorage.getItem(GOSHO_CARD_COLOURS_STORAGE_KEY) || 'null'); } catch (storageError) { savedSettings = null; }
+      if (!savedSettings || typeof savedSettings !== 'object') return defaultColourSettings;
+      const savedAmount = Math.round(Number(savedSettings.switchEveryAmount));
+      return {
+        style: GOSHO_CARD_COLOUR_STYLES.includes(savedSettings.style) ? savedSettings.style : defaultColourSettings.style,
+        switchEveryAmount: savedAmount >= 1 && savedAmount <= 999 ? savedAmount : defaultColourSettings.switchEveryAmount,
+        switchEveryUnit: Object.prototype.hasOwnProperty.call(GOSHO_CARD_CHANGE_UNIT_MS, savedSettings.switchEveryUnit) ? savedSettings.switchEveryUnit : defaultColourSettings.switchEveryUnit,
+      };
+    }
+
+    // Which set shows at nowMs: 'tone' or 'partner'. When switching, the turns are counted on this
+    // device's local clock, so every 1 day changes at midnight, every 1 hour on the hour, and weeks
+    // start on Monday (1 Jan 1970 was a Thursday, so 3 days are added before counting weeks).
+    function getGoshoCardColourSetNow(nowMs) {
+      const colourSettings = readGoshoCardColourSettings();
+      if (colourSettings.style !== 'switch') return colourSettings.style;
+      const switchPeriodMs = colourSettings.switchEveryAmount * GOSHO_CARD_CHANGE_UNIT_MS[colourSettings.switchEveryUnit];
+      const weekStartShiftMs = colourSettings.switchEveryUnit === 'weeks' ? 3 * GOSHO_CARD_CHANGE_UNIT_MS.days : 0;
+      const localTimeMs = nowMs - new Date(nowMs).getTimezoneOffset() * 60 * 1000 + weekStartShiftMs;
+      return Math.floor(localTimeMs / switchPeriodMs) % 2 === 0 ? 'tone' : 'partner';
+    }
+
+    function applyGoshoCardColourSet() {
+      const cardElement = document.getElementById('goshoCard');
+      const colourSetNow = getGoshoCardColourSetNow(Date.now());
+      if (cardElement.getAttribute('data-card-colours') !== colourSetNow) cardElement.setAttribute('data-card-colours', colourSetNow);
+    }
+
+    function saveGoshoCardColourSettings(changeColourSettings) {
+      const colourSettings = readGoshoCardColourSettings();
+      changeColourSettings(colourSettings);
+      try { localStorage.setItem(GOSHO_CARD_COLOURS_STORAGE_KEY, JSON.stringify(colourSettings)); } catch (storageError) { /* full or unavailable */ }
+      applyGoshoCardColourSet();
+      renderGoshoCardSettings();
+    }
+
     function clearGoshoCardAnimations() {
       goshoCardAnimationTimers.forEach(timerId => clearTimeout(timerId));
       goshoCardAnimationTimers = [];
@@ -8434,6 +8588,7 @@
         return;
       }
       refreshDailyGoshoFeedIfDue();
+      applyGoshoCardColourSet(); // v2.45.0: Tone on tone, Partner colour, or whose turn it is
       const pickedQuote = pickGoshoCardQuote(Boolean(renderOptions && renderOptions.pickAnotherNow));
       // v2.43.0: two empty states, so the note changes when the first read of the feed ends without passages.
       const pickedQuoteKey = pickedQuote ? pickedQuote.quoteKey
@@ -8500,6 +8655,13 @@
       document.querySelectorAll('[data-gosho-animation]').forEach(animationButton => {
         animationButton.classList.toggle('is-selected', animationButton.getAttribute('data-gosho-animation') === animationChoice);
       });
+      const colourSettings = readGoshoCardColourSettings(); // v2.45.0: this device only
+      document.querySelectorAll('[data-gosho-colours]').forEach(coloursButton => {
+        coloursButton.classList.toggle('is-selected', coloursButton.getAttribute('data-gosho-colours') === colourSettings.style);
+      });
+      document.getElementById('goshoColoursSwitchRow').hidden = colourSettings.style !== 'switch';
+      document.getElementById('goshoColoursSwitchAmountInput').value = String(colourSettings.switchEveryAmount);
+      document.getElementById('goshoColoursSwitchUnitSelect').value = colourSettings.switchEveryUnit;
       const themeWordsInput = document.getElementById('goshoThemeWordsInput');
       if (document.activeElement !== themeWordsInput) themeWordsInput.value = cardSettings.themeWords;
       document.getElementById('goshoKindGoshoButton').classList.toggle('is-selected', goshoQuoteFormKind === 'gosho');
@@ -8616,6 +8778,19 @@
     document.querySelectorAll('[data-gosho-animation]').forEach(animationButton => { // v2.44.0: saved on this device only
       animationButton.addEventListener('click', () => handleGoshoCardAnimationChoicePress(animationButton.getAttribute('data-gosho-animation')));
     });
+    document.querySelectorAll('[data-gosho-colours]').forEach(coloursButton => { // v2.45.0: saved on this device only
+      coloursButton.addEventListener('click', () => saveGoshoCardColourSettings(colourSettings => { colourSettings.style = coloursButton.getAttribute('data-gosho-colours'); }));
+    });
+    document.getElementById('goshoColoursSwitchAmountInput').addEventListener('change', changeEvent => {
+      const enteredAmount = Math.round(Number(changeEvent.target.value));
+      if (!(enteredAmount >= 1 && enteredAmount <= 999)) { renderGoshoCardSettings(); return; }
+      saveGoshoCardColourSettings(colourSettings => { colourSettings.switchEveryAmount = enteredAmount; });
+    });
+    document.getElementById('goshoColoursSwitchUnitSelect').addEventListener('change', changeEvent => {
+      const chosenUnit = changeEvent.target.value;
+      if (!Object.prototype.hasOwnProperty.call(GOSHO_CARD_CHANGE_UNIT_MS, chosenUnit)) { renderGoshoCardSettings(); return; }
+      saveGoshoCardColourSettings(colourSettings => { colourSettings.switchEveryUnit = chosenUnit; });
+    });
     document.getElementById('goshoThemeWordsInput').addEventListener('change', changeEvent => {
       const enteredThemeWords = changeEvent.target.value.trim().slice(0, 80);
       updateGoshoCardSetting(cardSettings => { cardSettings.themeWords = enteredThemeWords; });
@@ -8626,6 +8801,14 @@
     document.getElementById('goshoKindGoshoButton').addEventListener('click', () => { goshoQuoteFormKind = 'gosho'; renderGoshoCardSettings(); });
     document.getElementById('goshoKindSenseiButton').addEventListener('click', () => { goshoQuoteFormKind = 'sensei'; renderGoshoCardSettings(); });
     setInterval(() => renderGoshoCard(), 30 * 1000); // the next quote when its time is up
+    // v2.45.0: back on screen (another app, the lock screen, sleep), the card takes the colour set whose
+    // turn it is now at once, rather than at the next 30-second render.
+    function applyGoshoCardColourSetWhenVisible() {
+      if (document.visibilityState === 'visible') applyGoshoCardColourSet();
+    }
+    document.addEventListener('visibilitychange', applyGoshoCardColourSetWhenVisible);
+    window.addEventListener('pageshow', applyGoshoCardColourSetWhenVisible);
+    window.addEventListener('focus', applyGoshoCardColourSetWhenVisible);
 
     document.getElementById('backupDownloadButton').addEventListener('click', handleBackupDownloadPress);
     document.getElementById('backupRestoreButton').addEventListener('click', () => backupRestoreFileInput.click());
